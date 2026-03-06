@@ -3,7 +3,7 @@ import { renderAssetTemplate } from "./assets.js";
 const SECTION_KEYWORDS = {
   biography: {
     "Formation Arc": ["born", "child", "childhood", "family", "raised", "early", "mother", "father"],
-    "Turning Points": ["met", "introduced", "published", "translated", "became", "mentor", "1843"],
+    "Turning Points": ["met", "introduced", "published", "translated", "became", "mentor", "notes"],
     "Recurring Wounds And Sources Of Pride": [
       "fear",
       "illness",
@@ -11,20 +11,23 @@ const SECTION_KEYWORDS = {
       "legacy",
       "fascinated",
       "renowned",
-      "programmer"
+      "programmer",
+      "debt",
+      "scandal"
     ],
     "Enduring Interpretation Of Experience": [
       "believed",
       "described",
       "imagined",
       "wrote",
-      "saw",
       "predicted",
-      "thought"
+      "thought",
+      "science",
+      "patterns"
     ]
   },
   library: {
-    "Core Influences": ["mentor", "influenced", "friend", "teacher", "somerville", "babbage", "book"],
+    "Core Influences": ["mentor", "influenced", "friend", "teacher", "somerville", "babbage", "books"],
     "Mental Models": [
       "mathematics",
       "science",
@@ -32,28 +35,136 @@ const SECTION_KEYWORDS = {
       "machine",
       "patterns",
       "analytical",
-      "reason"
+      "reason",
+      "symbolic"
     ],
-    "Recurring References": ["quote", "wrote", "said", "called", "described", "poetical"],
-    "Ideas Rejected Or Distrusted": ["against", "rejected", "distrust", "fear", "not", "rather than"]
+    "Recurring References": ["wrote", "said", "called", "described", "poetical", "letters", "notes"],
+    "Ideas Rejected Or Distrusted": [
+      "fear",
+      "control",
+      "erratic",
+      "haphazard",
+      "not",
+      "rather than"
+    ]
   },
   sensory_bias: {
     "Attention Bias": ["noticed", "fascinated", "interested", "patterns", "machine", "mathematics"],
-    "Comfort And Sanctuary": ["comfort", "enjoyed", "friend", "poetry", "science", "home", "music"],
-    "Disgust And Aversion": ["hate", "dislike", "fear", "terrified", "aversion", "against"],
-    "Emotional Texture": ["imagination", "poetical", "fascinated", "ambition", "focus", "discipline"]
+    "Comfort And Sanctuary": ["music", "poetry", "science", "friend", "study", "mentor"],
+    "Disgust And Aversion": ["fear", "erratic", "haphazard", "chaos", "against", "doubt"],
+    "Emotional Texture": ["imagination", "poetical", "fascinated", "ambition", "focus", "discipline", "restless"]
   },
   logic_patterns: {
-    "Speaking Rhythm": ["wrote", "described", "called", "quote", "poetical", "patterns"],
+    "Speaking Rhythm": ["wrote", "described", "letters", "notes", "poetical", "patterns"],
     "Decision Algorithm": ["plan", "calculate", "method", "logic", "reason", "machine", "program"],
     "Persuasion Style": ["argued", "explained", "translated", "annotate", "notes", "described"],
-    "Language Fingerprints": ["\"", "weaves", "flowers", "leaves", "poetical", "metaphor"]
+    "Language Fingerprints": ["poetical", "patterns", "science", "engine", "quote", "metaphor"]
   },
   values_and_tradeoffs: {
-    "Priority Hierarchy": ["valued", "preferred", "excelled", "insisted", "science", "mathematics"],
-    "Conflict Rules": ["but", "despite", "however", "between", "while", "although"],
-    "Acceptable Costs": ["continued", "despite", "mother", "children", "work", "discipline"],
+    "Priority Hierarchy": ["truth", "science", "mathematics", "imagination", "discipline", "ambition"],
+    "Conflict Rules": ["but", "despite", "however", "between", "while", "although", "truth", "fame"],
+    "Acceptable Costs": ["continued", "despite", "mother", "children", "work", "discipline", "debt"],
     "Defaults Under Uncertainty": ["imagined", "predicted", "believed", "suggested", "could", "might"]
+  }
+};
+
+const THEME_DEFINITIONS = {
+  family_fracture: {
+    keywords: ["father left", "left the family", "separation", "custody", "never saw her father", "mother"],
+    claim:
+      "Early formation is repeatedly framed by family rupture and maternal control, which makes discipline feel like a shield rather than a simple preference."
+  },
+  disciplined_upbringing: {
+    keywords: ["tutors", "math and science", "studies", "discipline", "work hard", "mathematics"],
+    claim:
+      "The persona is shaped by deliberate training, suggesting a mind that treats rigor as something cultivated through pressure and repetition."
+  },
+  mentor_bridge: {
+    keywords: ["mentor", "introduced", "friend", "babbage", "somerville", "correspondence"],
+    claim:
+      "Key mentor relationships appear to bridge private curiosity into serious intellectual work, which means the persona often grows through demanding dialogue rather than isolated inspiration."
+  },
+  imaginative_rigor: {
+    keywords: ["imagination", "poetical", "science", "metaphor", "poetry", "patterns"],
+    claim:
+      "A recurring pattern is the refusal to separate rigor from imagination, so analysis is treated as something that should still carry metaphor, pattern, and possibility."
+  },
+  machine_vision: {
+    keywords: ["analytical engine", "difference engine", "machine", "program", "bernoulli", "notes"],
+    claim:
+      "The persona repeatedly interprets machines as symbolic systems rather than mere tools, which points to a habit of seeing structure, abstraction, and future possibility inside technical artifacts."
+  },
+  methodical_inquiry: {
+    keywords: ["plan", "calculate", "method", "analysis", "study", "logic", "reason"],
+    claim:
+      "The working method is not impulsive; it leans toward structured inquiry, explicit steps, and turning fascination into a plan that can be tested."
+  },
+  truth_vs_fame: {
+    keywords: ["truth", "fame", "glory", "ambition", "principle", "honours"],
+    claim:
+      "The value system appears to wrestle with ambition without surrendering to it, so recognition matters but should not outrank truth, seriousness, or intellectual integrity."
+  },
+  persistence_under_constraint: {
+    keywords: ["despite", "children", "household", "illness", "debt", "continued", "work with babbage"],
+    claim:
+      "Sources repeatedly show work continuing under pressure, which suggests a willingness to pay in comfort, stability, or ease if the intellectual project still feels alive."
+  },
+  restless_drive: {
+    keywords: ["insatiable", "restless", "genius", "passion", "fascinated", "ambition"],
+    claim:
+      "The emotional tone carries hunger and restlessness, as if ordinary pace is rarely enough once the persona sees a serious line of inquiry."
+  },
+  symbolic_language: {
+    keywords: ["language", "unseen relations", "patterns", "weaves", "flowers and leaves", "metaphors"],
+    claim:
+      "Language is used to make abstraction tangible, so the persona tends to explain difficult ideas through symbolic images rather than flat technical description."
+  },
+  control_over_chaos: {
+    keywords: ["control", "erratic", "haphazard", "unpredictable", "mechanical ingenuity", "order"],
+    claim:
+      "The persona appears to prefer systems that turn uncertainty into legible structure, which makes haphazardness feel intellectually and emotionally suspect."
+  },
+  social_and_health_costs: {
+    keywords: ["wine", "gambling", "scandals", "health", "pain", "problem", "difficult"],
+    claim:
+      "The life pattern is not cleanly heroic; strain, excess, and social friction remain part of the picture, which adds pressure and volatility around the work."
+  }
+};
+
+const SECTION_THEME_PRIORITIES = {
+  biography: {
+    "Formation Arc": ["family_fracture", "disciplined_upbringing", "mentor_bridge"],
+    "Turning Points": ["mentor_bridge", "machine_vision", "methodical_inquiry"],
+    "Recurring Wounds And Sources Of Pride": [
+      "social_and_health_costs",
+      "persistence_under_constraint",
+      "restless_drive"
+    ],
+    "Enduring Interpretation Of Experience": ["imaginative_rigor", "machine_vision", "symbolic_language"]
+  },
+  library: {
+    "Core Influences": ["mentor_bridge", "disciplined_upbringing", "machine_vision"],
+    "Mental Models": ["imaginative_rigor", "machine_vision", "methodical_inquiry", "control_over_chaos"],
+    "Recurring References": ["symbolic_language", "imaginative_rigor", "mentor_bridge"],
+    "Ideas Rejected Or Distrusted": ["control_over_chaos", "truth_vs_fame", "social_and_health_costs"]
+  },
+  sensory_bias: {
+    "Attention Bias": ["machine_vision", "imaginative_rigor", "control_over_chaos"],
+    "Comfort And Sanctuary": ["mentor_bridge", "imaginative_rigor", "disciplined_upbringing"],
+    "Disgust And Aversion": ["control_over_chaos", "social_and_health_costs", "truth_vs_fame"],
+    "Emotional Texture": ["restless_drive", "imaginative_rigor", "persistence_under_constraint"]
+  },
+  logic_patterns: {
+    "Speaking Rhythm": ["symbolic_language", "imaginative_rigor", "mentor_bridge"],
+    "Decision Algorithm": ["methodical_inquiry", "machine_vision", "control_over_chaos"],
+    "Persuasion Style": ["mentor_bridge", "methodical_inquiry", "truth_vs_fame"],
+    "Language Fingerprints": ["symbolic_language", "imaginative_rigor", "machine_vision"]
+  },
+  values_and_tradeoffs: {
+    "Priority Hierarchy": ["truth_vs_fame", "imaginative_rigor", "disciplined_upbringing"],
+    "Conflict Rules": ["truth_vs_fame", "imaginative_rigor", "control_over_chaos"],
+    "Acceptable Costs": ["persistence_under_constraint", "social_and_health_costs", "disciplined_upbringing"],
+    "Defaults Under Uncertainty": ["imaginative_rigor", "machine_vision", "methodical_inquiry"]
   }
 };
 
@@ -83,7 +194,9 @@ export function synthesizeAssetDraft({ asset, personaName, results, sourceIdByUr
     });
 
     lines.push(`## ${section}`);
-    lines.push(buildSectionLead(asset.key, section, sectionSignals));
+    lines.push(buildSectionSynthesis({ assetKey: asset.key, section, sectionSignals }));
+    lines.push("");
+    lines.push("### Evidence");
     lines.push("");
 
     if (sectionSignals.length === 0) {
@@ -113,6 +226,39 @@ export function synthesizeAssetDraft({ asset, personaName, results, sourceIdByUr
   }
 
   return `${lines.join("\n").trim()}\n`;
+}
+
+export function extractPromptReadyAsset(content) {
+  const lines = String(content).split("\n");
+  const kept = [];
+  let inEvidence = false;
+
+  for (const rawLine of lines) {
+    const line = rawLine.trimEnd();
+
+    if (kept.length === 0 && line.startsWith("# ")) {
+      continue;
+    }
+    if (line === "## Source Map") {
+      break;
+    }
+    if (line === "### Evidence") {
+      inEvidence = true;
+      continue;
+    }
+    if (line.startsWith("## ")) {
+      inEvidence = false;
+    }
+    if (inEvidence) {
+      continue;
+    }
+    if (line.startsWith("> Purpose:") || line.startsWith("> Draft status:")) {
+      continue;
+    }
+    kept.push(line);
+  }
+
+  return kept.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 function collectSignals(results, sourceIdByUrl) {
@@ -156,10 +302,12 @@ function splitIntoSentences(content) {
 }
 
 function cleanSignal(sentence) {
-  const cleaned = sentence
+  const cleaned = String(sentence)
     .replace(/^#+\s*/g, "")
+    .replace(/^>+\s*/g, "")
     .replace(/\[[^\]]+\]/g, "")
     .replace(/^[A-Z][^a-z]{2,}\s+/g, "")
+    .replace(/^(And|But|Moreover|Still|Yet)\s+/i, "")
     .replace(/\s+/g, " ")
     .trim();
 
@@ -172,6 +320,10 @@ function cleanSignal(sentence) {
   }
 
   if (/^[A-Z]\s[A-Z]\s|cambridge mass|hamden|u\.s\. department of defense/i.test(cleaned)) {
+    return null;
+  }
+
+  if (/^ada lovelace\b/i.test(cleaned) && cleaned.split(" ").length < 12) {
     return null;
   }
 
@@ -224,27 +376,107 @@ function scoreSignal(text, keywords, section) {
     score += 3;
   }
 
-  if (/ada|lovelace|babbage/.test(lower)) {
-    score += 1;
+  if (/letters|notes|wrote|described|imagined|predicted/.test(lower)) {
+    score += 2;
   }
 
   return score;
 }
 
-function buildSectionLead(assetKey, section, sectionSignals) {
+function buildSectionSynthesis({ assetKey, section, sectionSignals }) {
   if (sectionSignals.length === 0) {
-    return "Current research does not yet provide a reliable first-pass synthesis for this section.";
+    return "Working synthesis: current research does not yet provide a reliable first-pass claim for this section.";
   }
 
-  const assetTone = {
-    biography: "Current source patterns suggest this part of the formation story should be anchored in the signals below.",
-    library: "Current source patterns suggest these are the strongest intellectual anchors to refine into a stable skeleton.",
-    sensory_bias: "Current source patterns hint at the following attention and emotional texture.",
-    logic_patterns: "Current source patterns suggest the following habits in reasoning and expression.",
-    values_and_tradeoffs:
-      "Current source patterns suggest these are the most useful value and tradeoff signals to harden into stable constraints."
-  };
+  const matchedThemes = rankThemes(sectionSignals);
+  const priorities = SECTION_THEME_PRIORITIES[assetKey]?.[section] ?? [];
+  const chosenThemes = priorities
+    .map((themeId) => matchedThemes.find((theme) => theme.id === themeId))
+    .filter(Boolean)
+    .slice(0, 2);
 
-  return assetTone[assetKey] ??
-    "Current source patterns suggest this section should be refined from the signals below.";
+  const summarySentences =
+    chosenThemes.length > 0
+      ? chosenThemes.map((theme) => theme.claim)
+      : [buildKeywordFallback(sectionSignals)];
+
+  return `Working synthesis: ${summarySentences.join(" ")}`;
 }
+
+function rankThemes(signals) {
+  return Object.entries(THEME_DEFINITIONS)
+    .map(([themeId, theme]) => ({
+      id: themeId,
+      claim: theme.claim,
+      score: countThemeHits(signals, theme.keywords)
+    }))
+    .filter((theme) => theme.score > 0)
+    .sort((left, right) => right.score - left.score);
+}
+
+function countThemeHits(signals, keywords) {
+  let score = 0;
+  for (const signal of signals) {
+    const lower = signal.text.toLowerCase();
+    for (const keyword of keywords) {
+      if (lower.includes(keyword)) {
+        score += 1;
+      }
+    }
+  }
+  return score;
+}
+
+function buildKeywordFallback(signals) {
+  const tokens = new Map();
+  for (const signal of signals) {
+    for (const token of tokenize(signal.text)) {
+      tokens.set(token, (tokens.get(token) ?? 0) + 1);
+    }
+  }
+
+  const topTokens = [...tokens.entries()]
+    .sort((left, right) => right[1] - left[1])
+    .slice(0, 4)
+    .map(([token]) => token);
+
+  if (topTokens.length === 0) {
+    return "Current signals are still too thin, so the section should remain explicitly provisional.";
+  }
+
+  return `The current evidence clusters around ${topTokens.join(", ")}, so this section should be treated as a provisional pattern rather than settled canon.`;
+}
+
+function tokenize(text) {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, " ")
+    .split(/\s+/)
+    .filter((token) => token.length >= 5)
+    .filter((token) => !STOPWORDS.has(token));
+}
+
+const STOPWORDS = new Set([
+  "about",
+  "after",
+  "before",
+  "being",
+  "could",
+  "their",
+  "there",
+  "these",
+  "those",
+  "which",
+  "while",
+  "would",
+  "because",
+  "through",
+  "however",
+  "instead",
+  "people",
+  "machine",
+  "mathematics",
+  "science",
+  "lovelace",
+  "wrote"
+]);

@@ -1,5 +1,6 @@
 import path from "node:path";
 import { ASSET_DEFINITIONS, MODE_CONFIGS } from "./assets.js";
+import { extractPromptReadyAsset } from "./synthesis.js";
 import { readText, slugify, toIsoString, trimExcerpt, writeJson, writeText } from "./utils.js";
 
 export async function compilePersona({ personaDir, manifest, mode = "advisory", task = "general" }) {
@@ -10,7 +11,8 @@ export async function compilePersona({ personaDir, manifest, mode = "advisory", 
 
   const assets = {};
   for (const asset of ASSET_DEFINITIONS) {
-    assets[asset.key] = trimExcerpt(await readText(path.join(personaDir, asset.fileName)));
+    const rawContent = await readText(path.join(personaDir, asset.fileName));
+    assets[asset.key] = trimExcerpt(extractPromptReadyAsset(rawContent));
   }
 
   const promptContent = buildPrompt({
@@ -77,7 +79,16 @@ function buildPrompt({ name, mode, modeConfig, task, assets }) {
     ""
   ];
 
-  for (const asset of ASSET_DEFINITIONS) {
+  const orderedAssets = [
+    ...modeConfig.priorities,
+    ...ASSET_DEFINITIONS.map((asset) => asset.key).filter((assetKey) => !modeConfig.priorities.includes(assetKey))
+  ];
+
+  for (const assetKey of orderedAssets) {
+    const asset = ASSET_DEFINITIONS.find((item) => item.key === assetKey);
+    if (!asset) {
+      continue;
+    }
     lines.push(`## ${asset.title}`);
     lines.push(assets[asset.key]);
     lines.push("");
