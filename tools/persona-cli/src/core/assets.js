@@ -119,18 +119,19 @@ export function renderAssetTemplate(asset, personaName, researchLeads = []) {
 }
 
 export function buildAssetQuery(personaName, assetKey) {
+  const quotedName = `"${personaName}"`;
   switch (assetKey) {
     case "biography":
-      return `${personaName} formative experiences turning points failure lessons biography`;
+      return `${quotedName} formative experiences turning points upbringing letters biography`;
     case "library":
-      return `${personaName} books influences philosophy mental models mentors`;
+      return `${quotedName} books influences philosophy mentors letters intellectual influences`;
     case "sensory_bias":
-      return `${personaName} habits likes dislikes disgust comfort quotes details`;
+      return `${quotedName} personality habits preferences aversions imagination quotes details`;
     case "logic_patterns":
-      return `${personaName} speaking style rhetoric decision making quotes interviews`;
+      return `${quotedName} speaking style rhetoric letters notes metaphors decision making`;
     case "values_and_tradeoffs":
-      return `${personaName} values principles tradeoffs priorities beliefs interviews`;
+      return `${quotedName} values beliefs priorities discipline imagination principles letters`;
     default:
-      return `${personaName} ${assetKey}`;
+      return `${quotedName} ${assetKey}`;
   }
 }

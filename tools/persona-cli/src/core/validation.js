@@ -30,8 +30,11 @@ export async function validatePersona(personaDir, manifest) {
     }
 
     const content = normalizeWhitespace(await readText(assetPath));
-    const withoutSeedSignals = content.split(/^## Seed Signals$/m)[0] ?? content;
-    const contentWithoutComments = withoutSeedSignals
+    const withoutAuxiliarySections = content
+      .split(/^## Seed Signals$/m)[0]
+      .split(/^## Source Map$/m)[0];
+    const hasDraftMarker = /> Draft status: Auto-synthesized/i.test(content);
+    const contentWithoutComments = withoutAuxiliarySections
       .replace(/<!--[\s\S]*?-->/g, "")
       .split("\n")
       .map((line) => line.trim())
@@ -52,8 +55,10 @@ export async function validatePersona(personaDir, manifest) {
     let status = "draft";
     if (signalLength < 80) {
       status = "stub";
-    } else if (completeness >= 0.85 && todoCount === 0) {
+    } else if (completeness >= 0.85 && todoCount === 0 && !hasDraftMarker) {
       status = "validated";
+    } else if (hasDraftMarker && completeness >= 0.55 && todoCount === 0) {
+      status = "draft";
     } else if (completeness < 0.35) {
       status = "needs_research";
     } else if (todoCount > 0) {
@@ -83,10 +88,14 @@ export async function validatePersona(personaDir, manifest) {
     (assetStates.biography?.completeness ?? 0) >= 0.55 &&
     (assetStates.logic_patterns?.completeness ?? 0) >= 0.55 &&
     !Object.values(assetStates).some((state) =>
-      ["missing", "stub", "needs_research", "needs_human_review"].includes(state.status)
+      ["missing", "stub", "needs_research"].includes(state.status)
     );
   const needsHumanReview = Object.values(assetStates).some(
-    (state) => state.status === "needs_human_review" || state.status === "missing" || state.status === "stub"
+    (state) =>
+      state.status === "needs_human_review" ||
+      state.status === "draft" ||
+      state.status === "missing" ||
+      state.status === "stub"
   );
 
   const readiness = {
@@ -106,7 +115,9 @@ export async function validatePersona(personaDir, manifest) {
   };
 
   const summary = compilable
-    ? "Persona is compilable. Hard skeleton is stable enough for prompt generation."
+    ? needsHumanReview
+      ? "Persona is compilable from an auto-synthesized draft, but human refinement is still recommended."
+      : "Persona is compilable. Hard skeleton is stable enough for prompt generation."
     : skeletonStable
       ? "Research and structure exist, but human synthesis is still required before reliable compilation."
       : "Persona scaffold exists, but the hard skeleton is not stable yet.";

@@ -17,19 +17,20 @@ node tools/persona-cli/src/cli.js extract "<Target Name>" --provider tavily --js
 ```
 
 3. Review the generated markdown assets in `personas/<slug>/`.
-4. Replace placeholders with synthesized persona material focused on:
+4. The CLI will auto-synthesize a first-pass draft for:
    - formation history
    - mental models
    - sensory bias
    - logic patterns
    - values and tradeoffs
-5. Run validation:
+5. Review and tighten the draft where source snippets are noisy or too literal.
+6. Run validation:
 
 ```powershell
 node tools/persona-cli/src/cli.js validate <slug> --json
 ```
 
-6. If the persona is compilable, either:
+7. If the persona is compilable, either:
    - stop and hand off to `persona-compiler`, or
    - continue directly with:
 
@@ -43,6 +44,7 @@ node tools/persona-cli/src/cli.js compile <slug> --mode advisory --task "<Task>"
 - Add soft tissue for warmth, not instability.
 - Extract interpretation, not just life events.
 - Keep source traceability in `manifest.json` and `sources/research.json`.
+- Treat auto-synthesized drafts as a working starting point, not finished canon.
 
 ## Recovery
 

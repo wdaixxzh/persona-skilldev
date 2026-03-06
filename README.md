@@ -13,6 +13,14 @@ node ./tools/persona-cli/src/cli.js compile example_name --mode advisory --task 
 node ./tools/persona-cli/src/cli.js doctor example_name --fix
 ```
 
+`extract` now performs:
+
+- persona scaffolding
+- Tavily-backed research collection
+- source filtering and traceability
+- first-pass draft synthesis for the five persona assets
+- manifest-based validation
+
 ## Environment
 
 Copy `.env.example` to `.env` or export:

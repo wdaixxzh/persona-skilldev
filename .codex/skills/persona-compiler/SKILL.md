@@ -28,6 +28,7 @@ node tools/persona-cli/src/cli.js compile <slug> --mode <mode> --task "<Task>" -
 ```
 
 5. Review the generated files in `personas/<slug>/prompts/`.
+6. If the persona assets are still marked `draft`, prefer a quick human refinement pass before using the prompt as a long-lived preset.
 
 ## Principles
 

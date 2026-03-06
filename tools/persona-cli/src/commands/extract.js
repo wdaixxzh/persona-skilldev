@@ -2,6 +2,8 @@ import path from "node:path";
 import { ASSET_DEFINITIONS, buildAssetQuery, renderAssetTemplate } from "../core/assets.js";
 import { compilePersona } from "../core/compiler.js";
 import { createManifest, loadManifest, saveManifest } from "../core/manifest.js";
+import { filterResultsForPersona } from "../core/research.js";
+import { synthesizeAssetDraft } from "../core/synthesis.js";
 import { validatePersona } from "../core/validation.js";
 import { resolvePersonasRoot, resolveWorkspaceRoot } from "../core/workspace.js";
 import {
@@ -44,6 +46,7 @@ export async function runExtract({ args, flags, cwd }) {
     });
 
   const sourceCatalog = (await readJson(path.join(personaDir, "sources", "research.json"), [])) ?? [];
+  const sourceIdByUrl = new Map(sourceCatalog.map((source) => [source.url, source.id]));
   const researchByAsset = {};
   const warnings = [];
 
@@ -51,18 +54,36 @@ export async function runExtract({ args, flags, cwd }) {
     const provider = getProvider(providerName);
     for (const asset of ASSET_DEFINITIONS) {
       const query = buildAssetQuery(personaName, asset.key);
-      const results = await provider.search(query, {
+      const rawResults = await provider.search(query, {
         maxResults: Number(flags["max-results"] ?? 5),
         searchDepth: flags["search-depth"] ?? "advanced"
+      });
+      const results = filterResultsForPersona({
+        personaName,
+        assetKey: asset.key,
+        results: rawResults
       });
 
       researchByAsset[asset.key] = results;
       for (const result of results) {
+        const existingId = sourceIdByUrl.get(result.url);
+        if (existingId) {
+          const existingSource = sourceCatalog.find((source) => source.id === existingId);
+          if (existingSource && !existingSource.assetKeys.includes(asset.key)) {
+            existingSource.assetKeys.push(asset.key);
+          }
+          continue;
+        }
+
+        const newId = `S${sourceCatalog.length + 1}`;
+        sourceIdByUrl.set(result.url, newId);
         sourceCatalog.push({
+          id: newId,
           title: result.title,
           url: result.url,
           provider: providerName,
           retrievedAt: toIsoString(),
+          summary: result.summary ?? "",
           assetKeys: [asset.key]
         });
       }
@@ -79,7 +100,16 @@ export async function runExtract({ args, flags, cwd }) {
     }
 
     const leads = researchByAsset[asset.key] ?? [];
-    await writeText(assetPath, renderAssetTemplate(asset, personaName, leads));
+    const content =
+      leads.length > 0
+        ? synthesizeAssetDraft({
+            asset,
+            personaName,
+            results: leads,
+            sourceIdByUrl
+          })
+        : renderAssetTemplate(asset, personaName, leads);
+    await writeText(assetPath, content);
   }
 
   manifest = {
