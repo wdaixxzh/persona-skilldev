@@ -1,0 +1,60 @@
+import path from "node:path";
+import { ASSET_DEFINITIONS } from "./assets.js";
+import { readJson, toIsoString, writeJson } from "./utils.js";
+
+export function createManifest({ name, slug, provider }) {
+  const timestamp = toIsoString();
+  const assets = {};
+
+  for (const asset of ASSET_DEFINITIONS) {
+    assets[asset.key] = {
+      path: asset.fileName,
+      role: asset.role,
+      status: "missing",
+      completeness: 0,
+      confidence: 0,
+      sourceCount: 0,
+      updatedAt: timestamp,
+      lastValidatedAt: null
+    };
+  }
+
+  return {
+    schemaVersion: 1,
+    name,
+    slug,
+    status: "draft",
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    searchProvider: provider ?? null,
+    assets,
+    maturity: {
+      skeletonStable: false,
+      softTissueReady: false,
+      compilable: false,
+      needsHumanReview: true,
+      summary: "Persona scaffold created. Asset synthesis still required."
+    },
+    compilerReadiness: {
+      advisory: "blocked",
+      creative: "blocked",
+      critic: "blocked"
+    },
+    sources: [],
+    compileHistory: [],
+    nextActions: [
+      "Review scaffolded asset files.",
+      "Replace placeholders with synthesized persona material.",
+      "Run validate before compiling."
+    ]
+  };
+}
+
+export async function loadManifest(personaDir) {
+  return readJson(path.join(personaDir, "manifest.json"), null);
+}
+
+export async function saveManifest(personaDir, manifest) {
+  manifest.updatedAt = toIsoString();
+  await writeJson(path.join(personaDir, "manifest.json"), manifest);
+}

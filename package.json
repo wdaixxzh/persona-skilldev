@@ -1,0 +1,13 @@
+{
+  "name": "persona-skill",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "persona": "./tools/persona-cli/src/cli.js"
+  },
+  "scripts": {
+    "persona": "node ./tools/persona-cli/src/cli.js",
+    "check": "node ./tools/persona-cli/src/cli.js --help"
+  }
+}
