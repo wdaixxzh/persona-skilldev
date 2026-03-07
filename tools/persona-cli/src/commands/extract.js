@@ -121,6 +121,7 @@ export async function runExtract({ args, flags, cwd }) {
         ? synthesizeAssetDraft({
             asset,
             personaName,
+            aliases,
             results: leads,
             sourceIdByUrl
           })

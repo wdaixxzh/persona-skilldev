@@ -18,7 +18,7 @@ export const tavilyProvider = {
         query,
         max_results: options.maxResults ?? 5,
         search_depth: options.searchDepth ?? "advanced",
-        include_raw_content: false
+        include_raw_content: true
       })
     });
 
@@ -34,6 +34,7 @@ export const tavilyProvider = {
       publishedAt: result.published_date ?? null,
       summary: result.content ?? "",
       snippet: result.content ?? "",
+      rawContent: result.raw_content ?? "",
       raw: result,
       confidence: typeof result.score === "number" ? result.score : null,
       tags: []

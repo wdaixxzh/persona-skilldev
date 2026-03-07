@@ -69,6 +69,17 @@ const SOURCE_DOMAIN_PENALTIES = [
   { pattern: /wikipedia\.org/i, score: -1.5 }
 ];
 
+const SOURCE_TITLE_HINTS = {
+  logic_patterns: [
+    { pattern: /访谈|interview|对话|风格|品味|研究品味|speech|lecture/i, score: 6 },
+    { pattern: /教育思想|style|approach|method/i, score: 4 }
+  ],
+  values_and_tradeoffs: [
+    { pattern: /品味|风格|访谈|interview|对话|科学研究|taste|style/i, score: 6 },
+    { pattern: /传统|独立思考|国家利益|中庸|conservative|revolutionary/i, score: 4 }
+  ]
+};
+
 const ASSET_MARKERS = {
   biography:
     /born|childhood|family|mother|father|early|moved|war|mentor|formation|raised|生平|成长|早年|家庭|父亲|母亲|求学|战乱|转折/i,
@@ -130,6 +141,12 @@ export function filterResultsForPersona({ personaName, aliases = [], assetKey, r
 
 function scoreResult({ result, fullName, aliases, anchorToken, assetKey }) {
   const haystack = `${result.title ?? ""} ${result.summary ?? ""} ${result.url ?? ""}`.toLowerCase();
+  const titleHaystack = `${result.title ?? ""} ${result.url ?? ""}`;
+  const titleLower = String(result.title ?? "").toLowerCase();
+  const hasPersonaInTitle =
+    titleLower.includes(fullName) ||
+    (anchorToken ? titleLower.includes(anchorToken) : false) ||
+    aliases.some((alias) => titleLower.includes(alias));
   let score = 0;
 
   if (haystack.includes(fullName)) {
@@ -204,6 +221,12 @@ function scoreResult({ result, fullName, aliases, anchorToken, assetKey }) {
     }
   }
 
+  for (const rule of SOURCE_TITLE_HINTS[assetKey] ?? []) {
+    if (rule.pattern.test(titleHaystack)) {
+      score += rule.score;
+    }
+  }
+
   for (const pattern of BIBLIOGRAPHY_PATTERNS) {
     if (pattern.test(result.summary ?? "")) {
       score -= 3;
@@ -212,6 +235,14 @@ function scoreResult({ result, fullName, aliases, anchorToken, assetKey }) {
 
   if (anchorToken && !haystack.includes(anchorToken)) {
     score -= 4;
+  }
+
+  if (assetKey === "values_and_tradeoffs" || assetKey === "logic_patterns") {
+    if (hasPersonaInTitle) {
+      score += 3;
+    } else {
+      score -= 6;
+    }
   }
 
   return score;

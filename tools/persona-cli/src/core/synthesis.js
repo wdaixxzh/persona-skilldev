@@ -56,16 +56,127 @@ const SECTION_KEYWORDS = {
     "Emotional Texture": ["imagination", "poetical", "fascinated", "ambition", "focus", "discipline", "restless"]
   },
   logic_patterns: {
-    "Speaking Rhythm": ["wrote", "described", "letters", "notes", "poetical", "patterns"],
-    "Decision Algorithm": ["plan", "calculate", "method", "logic", "reason", "machine", "program"],
-    "Persuasion Style": ["argued", "explained", "translated", "annotate", "notes", "described"],
-    "Language Fingerprints": ["poetical", "patterns", "science", "engine", "quote", "metaphor"]
+    "Speaking Rhythm": [
+      "wrote",
+      "described",
+      "letters",
+      "notes",
+      "poetical",
+      "patterns",
+      "访谈",
+      "对话",
+      "讲话",
+      "演讲",
+      "回答",
+      "口吻",
+      "语气",
+      "风格"
+    ],
+    "Decision Algorithm": [
+      "plan",
+      "calculate",
+      "method",
+      "logic",
+      "reason",
+      "machine",
+      "program",
+      "方法",
+      "判断",
+      "问题",
+      "方向",
+      "必要",
+      "研究方法",
+      "taste"
+    ],
+    "Persuasion Style": [
+      "argued",
+      "explained",
+      "translated",
+      "annotate",
+      "notes",
+      "described",
+      "解释",
+      "强调",
+      "主张",
+      "反驳",
+      "回答",
+      "说服"
+    ],
+    "Language Fingerprints": [
+      "poetical",
+      "patterns",
+      "science",
+      "engine",
+      "quote",
+      "metaphor",
+      "美",
+      "对称",
+      "风格",
+      "品味",
+      "circle",
+      "traditional"
+    ]
   },
   values_and_tradeoffs: {
-    "Priority Hierarchy": ["truth", "science", "mathematics", "imagination", "discipline", "ambition"],
-    "Conflict Rules": ["but", "despite", "however", "between", "while", "although", "truth", "fame"],
-    "Acceptable Costs": ["continued", "despite", "mother", "children", "work", "discipline", "debt"],
-    "Defaults Under Uncertainty": ["imagined", "predicted", "believed", "suggested", "could", "might"]
+    "Priority Hierarchy": [
+      "truth",
+      "science",
+      "mathematics",
+      "imagination",
+      "discipline",
+      "ambition",
+      "传统",
+      "国家利益",
+      "团体利益",
+      "中庸",
+      "品味",
+      "教育",
+      "独立思考"
+    ],
+    "Conflict Rules": [
+      "but",
+      "despite",
+      "however",
+      "between",
+      "while",
+      "although",
+      "truth",
+      "fame",
+      "保守",
+      "激进",
+      "必要",
+      "方向",
+      "极端",
+      "平衡"
+    ],
+    "Acceptable Costs": [
+      "continued",
+      "despite",
+      "mother",
+      "children",
+      "work",
+      "discipline",
+      "debt",
+      "花精力",
+      "坚持",
+      "长期",
+      "代价",
+      "投入"
+    ],
+    "Defaults Under Uncertainty": [
+      "imagined",
+      "predicted",
+      "believed",
+      "suggested",
+      "could",
+      "might",
+      "通常",
+      "倾向",
+      "判断",
+      "哪类问题",
+      "研究方法",
+      "愿意"
+    ]
   }
 };
 
@@ -169,12 +280,13 @@ const SECTION_THEME_PRIORITIES = {
   }
 };
 
-export function synthesizeAssetDraft({ asset, personaName, results, sourceIdByUrl }) {
+export function synthesizeAssetDraft({ asset, personaName, aliases = [], results, sourceIdByUrl }) {
   if (!results || results.length === 0) {
     return renderAssetTemplate(asset, personaName);
   }
 
-  const signals = collectSignals(results, sourceIdByUrl, asset.key);
+  const personaMarkers = buildPersonaMarkers(personaName, aliases);
+  const signals = collectSignals(results, sourceIdByUrl, asset.key, personaName, aliases);
   if (signals.length === 0) {
     return renderAssetTemplate(asset, personaName, results);
   }
@@ -186,12 +298,14 @@ export function synthesizeAssetDraft({ asset, personaName, results, sourceIdByUr
     "> Draft status: Auto-synthesized from research results. Review and refine before treating this persona asset as canonical.",
     ""
   ];
+  const usedSignals = [];
 
   for (const section of asset.sections) {
     const sectionSignals = selectSectionSignals({
       assetKey: asset.key,
       section,
-      signals
+      signals,
+      personaMarkers
     });
 
     lines.push(`## ${section}`);
@@ -206,6 +320,7 @@ export function synthesizeAssetDraft({ asset, personaName, results, sourceIdByUr
       continue;
     }
 
+    usedSignals.push(...sectionSignals);
     for (const signal of sectionSignals) {
       lines.push(`- ${signal.text} [${signal.sourceId}]`);
     }
@@ -216,7 +331,7 @@ export function synthesizeAssetDraft({ asset, personaName, results, sourceIdByUr
   lines.push("");
 
   const usedSourceIds = new Set();
-  for (const signal of signals) {
+  for (const signal of usedSignals) {
     if (usedSourceIds.has(signal.sourceId)) {
       continue;
     }
@@ -262,43 +377,124 @@ export function extractPromptReadyAsset(content) {
   return kept.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-function collectSignals(results, sourceIdByUrl, assetKey) {
+function collectSignals(results, sourceIdByUrl, assetKey, personaName, aliases) {
   const seen = new Set();
   const signals = [];
+  const personaMarkers = buildPersonaMarkers(personaName, aliases);
 
   for (const result of results) {
     const sourceId = sourceIdByUrl.get(result.canonicalUrl ?? result.url) ?? "S?";
-    const candidateSentences = splitIntoSentences([result.summary, result.snippet].filter(Boolean).join(" "));
+    const candidateTexts = collectCandidateTexts(result, assetKey, personaMarkers);
 
-    for (const sentence of candidateSentences) {
-      const cleaned = cleanSignal(sentence, assetKey);
-      if (!cleaned) {
-        continue;
+    for (const candidate of candidateTexts) {
+      const candidateSentences = splitIntoSentences(candidate.text);
+
+      for (const sentence of candidateSentences) {
+        const cleaned = cleanSignal(sentence, assetKey, personaMarkers);
+        if (!cleaned) {
+          continue;
+        }
+
+        const fingerprint = cleaned.toLowerCase();
+        if (seen.has(fingerprint)) {
+          continue;
+        }
+
+        seen.add(fingerprint);
+        signals.push({
+          text: cleaned,
+          sourceId,
+          title: result.title,
+          url: result.url,
+          summary: result.summary ?? "",
+          sourceKind: candidate.sourceKind,
+          sourceBoost: candidate.sourceBoost
+        });
       }
-
-      const fingerprint = cleaned.toLowerCase();
-      if (seen.has(fingerprint)) {
-        continue;
-      }
-
-      seen.add(fingerprint);
-      signals.push({
-        text: cleaned,
-        sourceId,
-        title: result.title,
-        url: result.url
-      });
     }
   }
 
   return signals;
 }
 
+function collectCandidateTexts(result, assetKey, personaMarkers) {
+  const candidates = [];
+  const summaryText = [result.summary, result.snippet].filter(Boolean).join(" ");
+  if (summaryText) {
+    candidates.push({
+      text: summaryText,
+      sourceKind: "summary",
+      sourceBoost: 0
+    });
+  }
+
+  const rawContent = normalizeRawContent(result.rawContent);
+  if (!rawContent) {
+    return candidates;
+  }
+
+  const blocks = rawContent
+    .split(/\n{2,}/)
+    .map((block) => block.trim())
+    .filter(Boolean)
+    .filter((block) => block.length >= 24 && block.length <= 1600);
+
+  for (const block of blocks) {
+    if (!looksRelevantRawBlock(block, assetKey, personaMarkers)) {
+      continue;
+    }
+
+    candidates.push({
+      text: block,
+      sourceKind: "raw",
+      sourceBoost: DIRECT_QUOTE_PATTERN.test(block) ? 4 : 2
+    });
+  }
+
+  return candidates;
+}
+
+function normalizeRawContent(content) {
+  return String(content ?? "")
+    .replace(/\r\n/g, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\t/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function looksRelevantRawBlock(block, assetKey, personaMarkers) {
+  if (isUiNoise(block)) {
+    return false;
+  }
+
+  const assetHint = RAW_CONTENT_HINTS[assetKey];
+  if (assetHint?.test(block)) {
+    if (requiresPersonaSpecificSignal(assetKey) && !referencesPersona(block, personaMarkers)) {
+      return DIRECT_QUOTE_PATTERN.test(block) && !hasNonPersonaSpeakerLabel(block, personaMarkers);
+    }
+    return true;
+  }
+
+  if (!DIRECT_QUOTE_PATTERN.test(block)) {
+    return false;
+  }
+
+  return !hasNonPersonaSpeakerLabel(block, personaMarkers);
+}
+
+function isUiNoise(block) {
+  return /首页|新用户注册|选择字号|进入专题|related content|date|editor'?s note|education ###|stem education/i.test(
+    block
+  );
+}
+
 function splitIntoSentences(content) {
-  const baseSentences = String(content)
-    .replace(/\s+/g, " ")
-    .split(/(?<=[.!?。！？])\s*/)
-    .map((sentence) => sentence.trim())
+  const normalized = String(content).replace(/\r/g, "");
+  const baseSentences = normalized
+    .split(/(?:\n+|(?<=[.!?。！？]))\s*/)
+    .map((sentence) => sentence.replace(/\s+/g, " ").trim())
     .filter(Boolean);
 
   const expanded = [];
@@ -324,7 +520,7 @@ function splitIntoSentences(content) {
   return expanded;
 }
 
-function cleanSignal(sentence, assetKey) {
+function cleanSignal(sentence, assetKey, personaMarkers) {
   const cleaned = String(sentence)
     .replace(/^#+\s*/g, "")
     .replace(/^>+\s*/g, "")
@@ -335,6 +531,8 @@ function cleanSignal(sentence, assetKey) {
     .replace(/^editor'?s note:\s*/i, "")
     .replace(/^education\s*#+\s*stem education\s*#\s*/i, "")
     .replace(/^[A-Za-z]+\s*\/\s*VCG via Getty\s*/i, "")
+    .replace(/^\s*[-*]\s*/g, "")
+    .replace(/^[（(][一二三四五六七八九十0-9]+[）)]\s*/u, "")
     .replace(/\[[^\]]+\]/g, "")
     .replace(/^[A-Z][^a-z]{2,}\s+/g, "")
     .replace(/^(And|But|Moreover|Still|Yet)\s+/i, "")
@@ -362,6 +560,35 @@ function cleanSignal(sentence, assetKey) {
     return null;
   }
 
+  if (/首页|新用户注册|选择字号|进入专题|本文共阅读|更新时间|教育学|思想库|关键词|笔会/i.test(cleaned)) {
+    return null;
+  }
+
+  if (/\/wiki\/|traditional chinese characters|pinyin|^\|.*\|$/i.test(cleaned)) {
+    return null;
+  }
+
+  if (
+    /为了更好理解.+育人理念|影响.+品味的几个因素|本文作者|本文转载|课程的经历与心得|我愿结合自己的学习与研究经历|研究品味和风格及其对培育杰出人才的启示/i.test(
+      cleaned
+    )
+  ) {
+    return null;
+  }
+
+  if (
+    assetKey === "values_and_tradeoffs" &&
+    /近日|在接受《中国科学报》专访时|在谈及这段往事时指出|作为.+联合培养的博士研究生|拥有良好科学品味的科研人员|不好的科学品味可能导致研究方向的迷失/i.test(
+      cleaned
+    )
+  ) {
+    return null;
+  }
+
+  if (requiresPersonaSpecificSignal(assetKey) && hasNonPersonaSpeakerLabel(cleaned, personaMarkers)) {
+    return null;
+  }
+
   if (assetKey === "values_and_tradeoffs" && !isValueBearingSignal(cleaned)) {
     return null;
   }
@@ -373,12 +600,12 @@ function cleanSignal(sentence, assetKey) {
   return cleaned;
 }
 
-function selectSectionSignals({ assetKey, section, signals }) {
+function selectSectionSignals({ assetKey, section, signals, personaMarkers }) {
   const keywords = SECTION_KEYWORDS[assetKey]?.[section] ?? [];
   const ranked = signals
     .map((signal) => ({
       ...signal,
-      score: scoreSignal(signal.text, keywords, section)
+      score: scoreSignal(signal, keywords, section, assetKey, personaMarkers)
     }))
     .sort((left, right) => right.score - left.score || left.text.length - right.text.length);
 
@@ -409,18 +636,68 @@ function selectSectionSignals({ assetKey, section, signals }) {
   return selected;
 }
 
-function scoreSignal(text, keywords, section) {
+function scoreSignal(signal, keywords, section, assetKey, personaMarkers) {
+  const text = signal.text;
   const lower = text.toLowerCase();
-  let score = 0;
+  let score = signal.sourceBoost ?? 0;
+  const sourceHasPersona = sourceLooksPersonaSpecific(signal, personaMarkers);
+  const textHasPersona = referencesPersona(text, personaMarkers);
 
   for (const keyword of keywords) {
-    if (lower.includes(keyword)) {
+    if (lower.includes(String(keyword).toLowerCase())) {
       score += 3;
     }
   }
 
-  if (section === "Language Fingerprints" && /".+?"|'.+?'/g.test(text)) {
+  if (DIRECT_QUOTE_PATTERN.test(text)) {
+    score += 2;
+  }
+
+  if (signal.sourceKind === "raw") {
+    score += 1;
+  }
+
+  if (requiresPersonaSpecificSignal(assetKey)) {
+    if (sourceHasPersona) {
+      score += 4;
+    } else {
+      score -= 6;
+    }
+
+    if (textHasPersona) {
+      score += 3;
+    } else if (!isFirstPersonPrincipleStatement(text) && !isFirstPersonMethodStatement(text)) {
+      score -= 4;
+    }
+
+    if (hasNonPersonaSpeakerLabel(text, personaMarkers)) {
+      score -= 10;
+    }
+  }
+
+  if (section === "Language Fingerprints" && /".+?"|'.+?'|“.+?”/g.test(text)) {
     score += 3;
+  }
+
+  if (assetKey === "logic_patterns" && /方法|风格|处理问题|解释|分析|回答|taste|style|approach|method/i.test(text)) {
+    score += 4;
+  }
+
+  if (assetKey === "values_and_tradeoffs" && /传统|激进|保守|国家利益|团体利益|中庸|品味|花精力|判断|independent thinking|national interest|tradition|radical|conservative/i.test(text)) {
+    score += 4;
+  }
+
+  if (isFirstPersonPrincipleStatement(text) && assetKey === "values_and_tradeoffs") {
+    score += 7;
+  }
+
+  if (isFirstPersonMethodStatement(text) && assetKey === "logic_patterns") {
+    score += 7;
+  }
+
+  const sectionBonus = SECTION_BONUS_PATTERNS[assetKey]?.[section];
+  if (sectionBonus?.test(text)) {
+    score += 5;
   }
 
   if (/letters|notes|wrote|described|imagined|predicted/.test(lower)) {
@@ -522,6 +799,30 @@ const STOPWORDS = new Set([
   "wrote"
 ]);
 
+const RAW_CONTENT_HINTS = {
+  logic_patterns:
+    /访谈|对话|演讲|讲话|风格|品味|taste|style|approach|method|处理问题|解释|分析|回答|讲|说|对称|美|本质|脚踏实地/i,
+  values_and_tradeoffs:
+    /访谈|对话|品味|风格|taste|tradition|conservative|radical|independent thinking|国家利益|团体利益|中庸|必要|方向|应该|不应|坚持|花精力|判断/i
+};
+
+const DIRECT_QUOTE_PATTERN = /“[^”]{6,}”|"[^"]{6,}"|杨振宁[:：]|杨先生[:：]|Professor Yang[:：]/i;
+
+const SECTION_BONUS_PATTERNS = {
+  logic_patterns: {
+    "Speaking Rhythm": /言简意赅|一针见血|口吻|语气|讲话|回答|演讲|风格|party is over|主见/i,
+    "Decision Algorithm": /直觉|修正自己的直觉|讨论|研究方法|新方向|不要进入|僧多粥少|问题扩大|判断|taste/i,
+    "Persuasion Style": /反驳|强调|主张|舌战群儒|不受别人左右|解释|说服/i,
+    "Language Fingerprints": /对称支配力量|D\+E\+F|保守的革命者|品味|风格|对称|数学之美|物理之美/i
+  },
+  values_and_tradeoffs: {
+    "Priority Hierarchy": /品味|传统|国家利益|团体利益|教育|独立思考|数学之美|物理之美/i,
+    "Conflict Rules": /只在必要的情况下|必要|新方向|保守|激进|极端|中庸|平衡/i,
+    "Acceptable Costs": /花精力|坚持|投入|长期|代价|努力|专注/i,
+    "Defaults Under Uncertainty": /判断哪些|哪类问题|研究方法|通常|倾向|最好不要|修正自己的直觉/i
+  }
+};
+
 function prefersCjkSynthesis(personaName, signals) {
   if (containsCjk(personaName)) {
     return true;
@@ -565,19 +866,64 @@ function compressSignal(text) {
 }
 
 function isValueBearingSignal(text) {
-  return /believed|insisted|advised|warned|argued that|emphasized|preferred|rather than|should|must|independent thinking|answer|new direction|obsession|认为|主张|强调|坚持|不要|应该|不应|独立思考|判断|取舍|选择|方向|品味|痴迷/i.test(
+  return /\b(believed|insisted|advised|warned|argued that|emphasized|preferred|rather than|should|must|independent thinking|answer|new direction|obsession|tradition|conservative|radical|national interest|balance|middle way)\b|认为|主张|强调|坚持|不要|应该|不应|独立思考|判断|取舍|选择|方向|品味|痴迷|传统|保守|激进|国家利益|团体利益|中庸/i.test(
     text
   );
 }
 
 function isLogicBearingSignal(text) {
-  return /method|habit|asked|argued|explained|told|suggested|plan|question|read|lecture|speech|style|approach|如何|怎样|方法|习惯|解释|论证|表达|风格|讲课|演讲|读书|问题/i.test(
+  return /method|habit|asked|argued|explained|told|suggested|plan|question|read|lecture|speech|style|approach|taste|symmetry|beauty|如何|怎样|方法|习惯|解释|论证|表达|风格|讲课|演讲|读书|问题|品味|对称|美|直接|平淡|脚踏实地|本质/i.test(
+    text
+  );
+}
+
+function isFirstPersonPrincipleStatement(text) {
+  return /杨振宁[:：].*(我|我们)|杨先生[:：].*(我|我们)|\bI\b.*(think|believe|prefer|value)|我重视|我想|我觉得|我同意|我还要说/i.test(
+    text
+  );
+}
+
+function isFirstPersonMethodStatement(text) {
+  return /杨振宁[:：].*(方法|问题|方向|直觉|对称)|杨先生[:：].*(方法|问题|方向|直觉|对称)|\bI\b.*(approach|think|want|believe)|我在.*(研究|想)|我想到|我认为|我想|我觉得/i.test(
     text
   );
 }
 
 function requiresPositiveSignal(assetKey) {
   return assetKey === "values_and_tradeoffs" || assetKey === "logic_patterns";
+}
+
+function requiresPersonaSpecificSignal(assetKey) {
+  return assetKey === "values_and_tradeoffs" || assetKey === "logic_patterns";
+}
+
+function buildPersonaMarkers(personaName, aliases = []) {
+  return [personaName, ...aliases]
+    .map((value) => String(value ?? "").trim().toLowerCase())
+    .filter(Boolean);
+}
+
+function referencesPersona(text, personaMarkers) {
+  const lower = String(text ?? "").toLowerCase();
+  return personaMarkers.some((marker) => lower.includes(marker));
+}
+
+function sourceLooksPersonaSpecific(signal, personaMarkers) {
+  return referencesPersona(signal.title, personaMarkers) || referencesPersona(signal.url, personaMarkers);
+}
+
+function hasNonPersonaSpeakerLabel(text, personaMarkers) {
+  const match = String(text ?? "").match(/^([^：:]{2,24})[：:]/);
+  if (!match) {
+    return false;
+  }
+
+  const speaker = match[1].trim().toLowerCase();
+  if (!speaker) {
+    return false;
+  }
+
+  return !personaMarkers.some((marker) => speaker.includes(marker) || marker.includes(speaker));
 }
 
 function describeSection(assetKey, section) {
