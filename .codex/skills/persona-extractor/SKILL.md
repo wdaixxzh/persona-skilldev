@@ -13,24 +13,37 @@ Use this skill when the user wants to create a new persona from zero.
 2. Run the shared CLI:
 
 ```powershell
-node tools/persona-cli/src/cli.js extract "<Target Name>" --provider tavily --json
+node tools/persona-cli/src/cli.js extract "<Target Name>" --strategy search-first --provider tavily --json
+```
+
+For well-known public figures or fictional characters, prefer:
+
+```powershell
+node tools/persona-cli/src/cli.js extract "<Target Name>" --subject-type public-figure --strategy auto --json
+```
+
+If you already have a model-led draft and want search-backed verification without overwriting files, rerun:
+
+```powershell
+node tools/persona-cli/src/cli.js extract "<Target Name>" --strategy hybrid --resume --provider tavily --json
 ```
 
 3. Review the generated markdown assets in `personas/<slug>/`.
-4. The CLI will auto-synthesize a first-pass draft for:
+4. In `search-first` or `hybrid`, the CLI will auto-synthesize a first-pass draft for:
    - formation history
    - mental models
    - sensory bias
    - logic patterns
    - values and tradeoffs
-5. Review and tighten the draft where source snippets are noisy or too literal.
-6. Run validation:
+5. In `model-first`, the CLI will scaffold the five assets with mode-aware guidance and record that the first draft should come from stable model/world knowledge.
+6. Review and tighten the draft where source snippets are noisy or too literal.
+7. Run validation:
 
 ```powershell
 node tools/persona-cli/src/cli.js validate <slug> --json
 ```
 
-7. If the persona is compilable, either:
+8. If the persona is compilable, either:
    - stop and hand off to `persona-compiler`, or
    - continue directly with:
 
@@ -45,6 +58,7 @@ node tools/persona-cli/src/cli.js compile <slug> --mode advisory --task "<Task>"
 - Extract interpretation, not just life events.
 - Keep source traceability in `manifest.json` and `sources/research.json`.
 - Treat auto-synthesized drafts as a working starting point, not finished canon.
+- For public figures, prefer model-first drafting before paying the cost of search verification.
 
 ## Recovery
 

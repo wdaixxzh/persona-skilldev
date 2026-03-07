@@ -1,6 +1,10 @@
 import path from "node:path";
 import { ASSET_DEFINITIONS, buildAssetQueries, renderAssetTemplate } from "../core/assets.js";
 import { compilePersona } from "../core/compiler.js";
+import {
+  buildNextActionsForStrategy,
+  resolveExtractionStrategy
+} from "../core/extraction-strategy.js";
 import { createManifest, loadManifest, saveManifest } from "../core/manifest.js";
 import { filterResultsForPersona } from "../core/research.js";
 import { synthesizeAssetDraft } from "../core/synthesis.js";
@@ -29,7 +33,12 @@ export async function runExtract({ args, flags, cwd }) {
   const slug = slugify(personaName);
   const personaDir = path.join(personasRoot, slug);
   const manifestPath = path.join(personaDir, "manifest.json");
-  const providerName = flags.provider ?? "tavily";
+  const subjectType = flags["subject-type"] ?? "auto";
+  const strategy = resolveExtractionStrategy({
+    requestedMode: flags.strategy ?? flags["extraction-mode"] ?? "auto",
+    subjectType
+  });
+  const providerName = strategy.searchEnabled ? flags.provider ?? "tavily" : null;
   const aliases = String(flags.alias ?? "")
     .split(",")
     .map((alias) => alias.trim())
@@ -47,7 +56,8 @@ export async function runExtract({ args, flags, cwd }) {
     createManifest({
       name: personaName,
       slug,
-      provider: providerName
+      provider: providerName,
+      strategy
     });
 
   const sourceCatalog = (await readJson(path.join(personaDir, "sources", "research.json"), [])) ?? [];
@@ -57,55 +67,61 @@ export async function runExtract({ args, flags, cwd }) {
   const researchByAsset = {};
   const warnings = [];
 
-  try {
-    const provider = getProvider(providerName);
-    for (const asset of ASSET_DEFINITIONS) {
-      const queries = buildAssetQueries(personaName, aliases, asset.key);
-      const rawResults = [];
+  if (strategy.searchEnabled) {
+    try {
+      const provider = getProvider(providerName);
+      for (const asset of ASSET_DEFINITIONS) {
+        const queries = buildAssetQueries(personaName, aliases, asset.key);
+        const rawResults = [];
 
-      for (const query of queries) {
-        const queryResults = await provider.search(query, {
-          maxResults: Number(flags["max-results"] ?? 5),
-          searchDepth: flags["search-depth"] ?? "advanced"
-        });
-        rawResults.push(...queryResults);
-      }
-
-      const results = filterResultsForPersona({
-        personaName,
-        aliases,
-        assetKey: asset.key,
-        results: rawResults
-      });
-
-      researchByAsset[asset.key] = results;
-      for (const result of results) {
-        const canonicalUrl = result.canonicalUrl ?? canonicalizeUrl(result.url);
-        const existingId = sourceIdByUrl.get(canonicalUrl);
-        if (existingId) {
-          const existingSource = sourceCatalog.find((source) => source.id === existingId);
-          if (existingSource && !existingSource.assetKeys.includes(asset.key)) {
-            existingSource.assetKeys.push(asset.key);
-          }
-          continue;
+        for (const query of queries) {
+          const queryResults = await provider.search(query, {
+            maxResults: Number(flags["max-results"] ?? 5),
+            searchDepth: flags["search-depth"] ?? "advanced"
+          });
+          rawResults.push(...queryResults);
         }
 
-        const newId = `S${sourceCatalog.length + 1}`;
-        sourceIdByUrl.set(canonicalUrl, newId);
-        sourceCatalog.push({
-          id: newId,
-          title: result.title,
-          url: result.url,
-          canonicalUrl,
-          provider: providerName,
-          retrievedAt: toIsoString(),
-          summary: result.summary ?? "",
-          assetKeys: [asset.key]
+        const results = filterResultsForPersona({
+          personaName,
+          aliases,
+          assetKey: asset.key,
+          results: rawResults
         });
+
+        researchByAsset[asset.key] = results;
+        for (const result of results) {
+          const canonicalUrl = result.canonicalUrl ?? canonicalizeUrl(result.url);
+          const existingId = sourceIdByUrl.get(canonicalUrl);
+          if (existingId) {
+            const existingSource = sourceCatalog.find((source) => source.id === existingId);
+            if (existingSource && !existingSource.assetKeys.includes(asset.key)) {
+              existingSource.assetKeys.push(asset.key);
+            }
+            continue;
+          }
+
+          const newId = `S${sourceCatalog.length + 1}`;
+          sourceIdByUrl.set(canonicalUrl, newId);
+          sourceCatalog.push({
+            id: newId,
+            title: result.title,
+            url: result.url,
+            canonicalUrl,
+            provider: providerName,
+            retrievedAt: toIsoString(),
+            summary: result.summary ?? "",
+            assetKeys: [asset.key]
+          });
+        }
       }
+    } catch (error) {
+      warnings.push(`Search step skipped or failed: ${error.message}`);
     }
-  } catch (error) {
-    warnings.push(`Search step skipped or failed: ${error.message}`);
+  } else {
+    warnings.push(
+      "Search step skipped by strategy: model-first mode only scaffolds the persona and expects a model-led first draft."
+    );
   }
 
   for (const asset of ASSET_DEFINITIONS) {
@@ -125,7 +141,9 @@ export async function runExtract({ args, flags, cwd }) {
             results: leads,
             sourceIdByUrl
           })
-        : renderAssetTemplate(asset, personaName, leads);
+        : renderAssetTemplate(asset, personaName, leads, {
+            extractionMode: strategy.resolvedMode
+          });
     await writeText(assetPath, content);
   }
 
@@ -134,13 +152,10 @@ export async function runExtract({ args, flags, cwd }) {
     name: personaName,
     slug,
     searchProvider: providerName,
+    extractionStrategy: strategy,
     aliases,
     sources: sourceCatalog,
-    nextActions: [
-      "Review the five markdown assets and replace placeholders with synthesized persona material.",
-      "Run validate to check whether the hard skeleton is stable enough.",
-      "Run compile once the persona is marked compilable."
-    ]
+    nextActions: buildNextActionsForStrategy(strategy)
   };
 
   for (const asset of ASSET_DEFINITIONS) {
@@ -173,7 +188,9 @@ export async function runExtract({ args, flags, cwd }) {
     details: [
       `Workspace: ${workspaceRoot}`,
       `Persona root: ${personasRoot}`,
-      `Search provider: ${providerName}`,
+      `Extraction strategy: ${strategy.resolvedMode} (requested ${strategy.requestedMode}, subject type ${strategy.subjectType})`,
+      `Strategy summary: ${strategy.summary}`,
+      `Search provider: ${providerName ?? "none"}`,
       validation.summary,
       ...(compileResult ? [compileResult.summary] : [])
     ],
@@ -182,6 +199,7 @@ export async function runExtract({ args, flags, cwd }) {
       workspaceRoot,
       personaDir,
       manifestPath,
+      extractionStrategy: strategy,
       validation,
       compileResult
     }

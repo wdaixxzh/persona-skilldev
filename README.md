@@ -7,7 +7,9 @@ Shared Node.js CLI and skill wrappers for building persona assets from scratch a
 Run directly from the repository root:
 
 ```bash
-node ./tools/persona-cli/src/cli.js extract "Example Name" --provider tavily
+node ./tools/persona-cli/src/cli.js extract "Example Name" --strategy search-first --provider tavily
+node ./tools/persona-cli/src/cli.js extract "Yang Zhenning" --subject-type public-figure --strategy auto
+node ./tools/persona-cli/src/cli.js extract "Yang Zhenning" --strategy hybrid --resume --provider tavily
 node ./tools/persona-cli/src/cli.js validate example_name
 node ./tools/persona-cli/src/cli.js compile example_name --mode advisory --task "Help with product strategy"
 node ./tools/persona-cli/src/cli.js doctor example_name --fix
@@ -16,10 +18,18 @@ node ./tools/persona-cli/src/cli.js doctor example_name --fix
 `extract` now performs:
 
 - persona scaffolding
-- Tavily-backed research collection
+- strategy-aware routing: `model-first`, `search-first`, or `hybrid`
+- Tavily-backed research collection when search is enabled
 - source filtering and traceability
-- first-pass draft synthesis for the five persona assets
+- first-pass search-backed draft synthesis when research is enabled
 - manifest-based validation
+
+## Extraction Strategies
+
+- `model-first`: for well-known public figures or fictional characters when stable model/world knowledge is enough for a first draft. This mode scaffolds the persona without external search and records the intended follow-up in `manifest.json`.
+- `search-first`: for obscure, private, or high-ambiguity personas. This is the strongest traceability path.
+- `hybrid`: for verification or cleanup after a model-led first pass. Use it with `--resume` if you do not want to overwrite existing asset files.
+- `auto`: resolves from `--subject-type`. `public-figure` and `fictional` resolve to `model-first`; everything else resolves to `search-first`.
 
 ## Environment
 

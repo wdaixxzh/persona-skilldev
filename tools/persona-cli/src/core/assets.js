@@ -86,17 +86,44 @@ export const MODE_CONFIGS = {
   }
 };
 
-export function renderAssetTemplate(asset, personaName, researchLeads = []) {
+const MODEL_FIRST_ASSET_HINTS = {
+  biography:
+    "Use only stable public knowledge. Capture the 2-4 formative experiences most likely to shape the persona, and leave uncertain anecdotes out.",
+  library:
+    "List only durable influences, teachers, institutions, or ideas that are broadly associated with this persona.",
+  sensory_bias:
+    "Only include sensory or emotional patterns that are publicly repeated enough to be trustworthy. Avoid invented micro-details.",
+  logic_patterns:
+    "Summarize high-confidence speaking and reasoning patterns. Do not force a mannerism if you are not sure it is stable.",
+  values_and_tradeoffs:
+    "Capture only value priorities that are repeatedly visible in public knowledge. Avoid turning one-off quotes into universal laws."
+};
+
+export function renderAssetTemplate(asset, personaName, researchLeads = [], options = {}) {
+  const extractionMode = options.extractionMode ?? "search-first";
   const lines = [
     `# ${asset.title}: ${personaName}`,
     "",
-    `> Purpose: ${asset.purpose}`,
-    ""
+    `> Purpose: ${asset.purpose}`
   ];
+
+  if (extractionMode === "model-first") {
+    lines.push(
+      "> Draft status: Model-first scaffold. No external research has been collected yet. Use stable world knowledge first, then optionally rerun extract with --strategy hybrid or --strategy search-first for verification."
+    );
+  }
+
+  lines.push(
+    ""
+  );
 
   for (const section of asset.sections) {
     lines.push(`## ${section}`);
-    lines.push("<!-- Replace this placeholder with synthesized persona material. -->");
+    if (extractionMode === "model-first") {
+      lines.push(`<!-- ${MODEL_FIRST_ASSET_HINTS[asset.key]} -->`);
+    } else {
+      lines.push("<!-- Replace this placeholder with synthesized persona material. -->");
+    }
     lines.push("");
   }
 

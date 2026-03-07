@@ -2,7 +2,7 @@ import path from "node:path";
 import { ASSET_DEFINITIONS } from "./assets.js";
 import { readJson, toIsoString, writeJson } from "./utils.js";
 
-export function createManifest({ name, slug, provider }) {
+export function createManifest({ name, slug, provider, strategy = null }) {
   const timestamp = toIsoString();
   const assets = {};
 
@@ -20,13 +20,14 @@ export function createManifest({ name, slug, provider }) {
   }
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     name,
     slug,
     status: "draft",
     createdAt: timestamp,
     updatedAt: timestamp,
     searchProvider: provider ?? null,
+    extractionStrategy: strategy,
     assets,
     maturity: {
       skeletonStable: false,
@@ -42,11 +43,18 @@ export function createManifest({ name, slug, provider }) {
     },
     sources: [],
     compileHistory: [],
-    nextActions: [
-      "Review scaffolded asset files.",
-      "Replace placeholders with synthesized persona material.",
-      "Run validate before compiling."
-    ]
+    nextActions:
+      strategy?.resolvedMode === "model-first"
+        ? [
+            "Use stable world knowledge to draft the five persona assets.",
+            "If traceability is needed later, rerun extract with --strategy hybrid --resume.",
+            "Run validate before compiling."
+          ]
+        : [
+            "Review scaffolded asset files.",
+            "Replace placeholders with synthesized persona material.",
+            "Run validate before compiling."
+          ]
   };
 }
 
