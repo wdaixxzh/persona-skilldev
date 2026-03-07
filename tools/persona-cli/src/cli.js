@@ -3,11 +3,13 @@
 import { runCompile } from "./commands/compile.js";
 import { runDoctor } from "./commands/doctor.js";
 import { runExtract } from "./commands/extract.js";
+import { runRefine } from "./commands/refine.js";
 import { runValidate } from "./commands/validate.js";
 import { loadEnvFile } from "./core/utils.js";
 
 const COMMANDS = {
   extract: runExtract,
+  refine: runRefine,
   validate: runValidate,
   compile: runCompile,
   doctor: runDoctor
@@ -120,6 +122,7 @@ function printHelp() {
       "",
       "Commands:",
       "  extract <name> [--strategy auto|model-first|search-first|hybrid] [--synthesis auto|template|heuristic|llm] [--subject-type auto|public-figure|private-person|fictional] [--provider tavily] [--llm-provider openai-compatible] [--llm-model <model>] [--compile] [--json]",
+      "  refine <persona> [--asset default|all|values_and_tradeoffs,logic_patterns] [--synthesis auto|heuristic|llm] [--llm-provider openai-compatible] [--llm-model <model>] [--json]",
       "  validate <persona> [--json]",
       "  compile <persona> --mode <advisory|creative|critic> --task <text> [--force] [--json]",
       "  doctor <persona> [--fix] [--json]",

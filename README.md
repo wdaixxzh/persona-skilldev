@@ -12,6 +12,7 @@ node ./tools/persona-cli/src/cli.js extract "Yang Zhenning" --subject-type publi
 node ./tools/persona-cli/src/cli.js extract "Yang Zhenning" --strategy hybrid --resume --provider tavily
 node ./tools/persona-cli/src/cli.js extract "Yang Zhenning" --subject-type public-figure --strategy model-first --synthesis llm --llm-model gpt-4.1-mini
 node ./tools/persona-cli/src/cli.js extract "Yang Zhenning" --strategy hybrid --synthesis llm --provider tavily --llm-model gpt-4.1-mini
+node ./tools/persona-cli/src/cli.js refine yang_zhenning --asset default --synthesis auto
 node ./tools/persona-cli/src/cli.js validate example_name
 node ./tools/persona-cli/src/cli.js compile example_name --mode advisory --task "Help with product strategy"
 node ./tools/persona-cli/src/cli.js doctor example_name --fix
@@ -26,6 +27,13 @@ node ./tools/persona-cli/src/cli.js doctor example_name --fix
 - first-pass search-backed draft synthesis when research is enabled
 - manifest-based validation
 
+`refine` performs:
+
+- section-by-section cleanup over the existing draft
+- targeted tightening for the default weak spots: `values_and_tradeoffs` and `logic_patterns`
+- optional LLM cleanup over the current source map
+- manifest-linked validation after the cleanup pass
+
 ## Extraction Strategies
 
 - `model-first`: for well-known public figures or fictional characters when stable model/world knowledge is enough for a first draft. This mode scaffolds the persona without external search and records the intended follow-up in `manifest.json`.
@@ -39,6 +47,8 @@ node ./tools/persona-cli/src/cli.js doctor example_name --fix
 - `heuristic`: use the built-in rule-based synthesis layer.
 - `llm`: use an OpenAI-compatible chat completion endpoint to synthesize persona assets.
 - `auto`: resolves from extraction strategy. `model-first` prefers LLM if configured, `hybrid` prefers LLM if configured, and `search-first` stays heuristic by default.
+
+For `refine`, `auto` prefers `llm` when configured and falls back to `heuristic` otherwise.
 
 ## Environment
 

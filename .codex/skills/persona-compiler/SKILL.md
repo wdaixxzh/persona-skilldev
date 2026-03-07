@@ -16,19 +16,25 @@ Use this skill when the user already has a persona and wants a prompt for a spec
 node tools/persona-cli/src/cli.js validate <slug> --json
 ```
 
-3. Choose the task mode:
+3. If the key assets are still noisy drafts, tighten them first:
+
+```powershell
+node tools/persona-cli/src/cli.js refine <slug> --asset default --synthesis auto --json
+```
+
+4. Choose the task mode:
    - `advisory` for advice and problem solving
    - `creative` for creation and generative writing
    - `critic` for review, critique, and debate
 
-4. Compile the prompt:
+5. Compile the prompt:
 
 ```powershell
 node tools/persona-cli/src/cli.js compile <slug> --mode <mode> --task "<Task>" --json
 ```
 
-5. Review the generated files in `personas/<slug>/prompts/`.
-6. If the persona assets are still marked `draft`, prefer a quick human refinement pass before using the prompt as a long-lived preset.
+6. Review the generated files in `personas/<slug>/prompts/`.
+7. If the persona assets are still marked `draft`, prefer a quick human refinement pass before using the prompt as a long-lived preset.
 
 ## Principles
 
@@ -36,6 +42,7 @@ node tools/persona-cli/src/cli.js compile <slug> --mode <mode> --task "<Task>" -
 - Keep `values_and_tradeoffs.md` and `library.md` stable across tasks.
 - Use `sensory_bias.md` and `logic_patterns.md` as texture, not as a substitute for judgment.
 - Prefer traceable prompt generation over ad hoc prompt writing.
+- If `values_and_tradeoffs` or `logic_patterns` still read like stitched source snippets, prefer `refine` before treating the prompt as reusable canon.
 
 ## Recovery
 

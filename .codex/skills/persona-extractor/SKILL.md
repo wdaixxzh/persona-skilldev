@@ -45,13 +45,19 @@ node tools/persona-cli/src/cli.js extract "<Target Name>" --strategy hybrid --re
    - generate a real LLM first draft when `--synthesis llm` is configured, or
    - scaffold the five assets with mode-aware guidance when no LLM provider is available.
 6. Review and tighten the draft where source snippets are noisy or too literal.
-7. Run validation:
+7. If the draft is structurally there but `values_and_tradeoffs` or `logic_patterns` are still noisy, run:
+
+```powershell
+node tools/persona-cli/src/cli.js refine <slug> --asset default --synthesis auto --json
+```
+
+8. Run validation:
 
 ```powershell
 node tools/persona-cli/src/cli.js validate <slug> --json
 ```
 
-8. If the persona is compilable, either:
+9. If the persona is compilable, either:
    - stop and hand off to `persona-compiler`, or
    - continue directly with:
 
@@ -68,6 +74,7 @@ node tools/persona-cli/src/cli.js compile <slug> --mode advisory --task "<Task>"
 - Treat auto-synthesized drafts as a working starting point, not finished canon.
 - For public figures, prefer model-first drafting before paying the cost of search verification.
 - When an LLM draft exists, use `hybrid --resume` to collect evidence without destroying the original draft.
+- Use `refine` as the second stage when the draft exists but still feels too literal, too stitched, or too second-hand.
 
 ## Recovery
 

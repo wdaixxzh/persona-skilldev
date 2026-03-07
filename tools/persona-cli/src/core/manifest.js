@@ -2,6 +2,8 @@ import path from "node:path";
 import { ASSET_DEFINITIONS } from "./assets.js";
 import { readJson, toIsoString, writeJson } from "./utils.js";
 
+const CURRENT_SCHEMA_VERSION = 3;
+
 export function createManifest({
   name,
   slug,
@@ -26,7 +28,7 @@ export function createManifest({
   }
 
   return {
-    schemaVersion: 2,
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     name,
     slug,
     status: "draft",
@@ -50,6 +52,7 @@ export function createManifest({
     },
     sources: [],
     compileHistory: [],
+    refinementHistory: [],
     nextActions:
       strategy?.resolvedMode === "model-first" && synthesisStrategy?.resolvedMode !== "llm"
         ? [
@@ -76,6 +79,9 @@ export async function loadManifest(personaDir) {
 }
 
 export async function saveManifest(personaDir, manifest) {
+  manifest.schemaVersion = CURRENT_SCHEMA_VERSION;
+  manifest.compileHistory = manifest.compileHistory ?? [];
+  manifest.refinementHistory = manifest.refinementHistory ?? [];
   manifest.updatedAt = toIsoString();
   await writeJson(path.join(personaDir, "manifest.json"), manifest);
 }

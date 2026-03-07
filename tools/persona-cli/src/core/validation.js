@@ -49,7 +49,7 @@ export async function validatePersona(personaDir, manifest) {
       .split(/^## Seed Signals$/m)[0]
       .split(/^## Source Map$/m)[0]
       .replace(/\n### Evidence[\s\S]*?(?=\n## |\s*$)/g, "\n");
-    const hasDraftMarker = /> Draft status: Auto-synthesized/i.test(content);
+    const hasDraftMarker = /^> Draft status:/im.test(content);
     const contentWithoutComments = withoutAuxiliarySections
       .replace(/<!--[\s\S]*?-->/g, "")
       .split("\n")
