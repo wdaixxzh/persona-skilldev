@@ -2,12 +2,40 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 export function slugify(value) {
-  return String(value)
-    .normalize("NFKD")
-    .replace(/[^\w\s-]/g, "")
+  const slug = String(value)
+    .normalize("NFKC")
+    .replace(/[^\p{L}\p{N}\s-]/gu, "")
     .trim()
     .toLowerCase()
     .replace(/[\s-]+/g, "_");
+
+  if (slug) {
+    return slug;
+  }
+
+  return `persona_${Date.now()}`;
+}
+
+export function canonicalizeUrl(rawUrl) {
+  const value = String(rawUrl ?? "").trim();
+  if (!value) {
+    return value;
+  }
+
+  try {
+    const url = new URL(value);
+    if (url.protocol === "http:" || url.protocol === "https:") {
+      url.protocol = "https:";
+    }
+    url.hash = "";
+    if (url.pathname !== "/") {
+      url.pathname = url.pathname.replace(/\/+$/, "");
+    }
+    url.searchParams.sort();
+    return url.toString();
+  } catch {
+    return value.replace(/\/+$/, "");
+  }
 }
 
 export async function ensureDir(dirPath) {
@@ -60,6 +88,12 @@ export function trimExcerpt(content, maxLength = 1600) {
 
 export function normalizeWhitespace(content) {
   return String(content).replace(/\r\n/g, "\n");
+}
+
+export function containsCjk(content) {
+  return /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(
+    String(content)
+  );
 }
 
 export async function loadEnvFile(startDir = process.cwd()) {

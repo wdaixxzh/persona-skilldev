@@ -1,4 +1,5 @@
 import { renderAssetTemplate } from "./assets.js";
+import { containsCjk } from "./utils.js";
 
 const SECTION_KEYWORDS = {
   biography: {
@@ -173,7 +174,7 @@ export function synthesizeAssetDraft({ asset, personaName, results, sourceIdByUr
     return renderAssetTemplate(asset, personaName);
   }
 
-  const signals = collectSignals(results, sourceIdByUrl);
+  const signals = collectSignals(results, sourceIdByUrl, asset.key);
   if (signals.length === 0) {
     return renderAssetTemplate(asset, personaName, results);
   }
@@ -194,7 +195,7 @@ export function synthesizeAssetDraft({ asset, personaName, results, sourceIdByUr
     });
 
     lines.push(`## ${section}`);
-    lines.push(buildSectionSynthesis({ assetKey: asset.key, section, sectionSignals }));
+    lines.push(buildSectionSynthesis({ assetKey: asset.key, personaName, section, sectionSignals }));
     lines.push("");
     lines.push("### Evidence");
     lines.push("");
@@ -261,16 +262,16 @@ export function extractPromptReadyAsset(content) {
   return kept.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-function collectSignals(results, sourceIdByUrl) {
+function collectSignals(results, sourceIdByUrl, assetKey) {
   const seen = new Set();
   const signals = [];
 
   for (const result of results) {
-    const sourceId = sourceIdByUrl.get(result.url) ?? "S?";
+    const sourceId = sourceIdByUrl.get(result.canonicalUrl ?? result.url) ?? "S?";
     const candidateSentences = splitIntoSentences([result.summary, result.snippet].filter(Boolean).join(" "));
 
     for (const sentence of candidateSentences) {
-      const cleaned = cleanSignal(sentence);
+      const cleaned = cleanSignal(sentence, assetKey);
       if (!cleaned) {
         continue;
       }
@@ -294,24 +295,54 @@ function collectSignals(results, sourceIdByUrl) {
 }
 
 function splitIntoSentences(content) {
-  return String(content)
+  const baseSentences = String(content)
     .replace(/\s+/g, " ")
-    .split(/(?<=[.!?])\s+/)
+    .split(/(?<=[.!?。！？])\s*/)
     .map((sentence) => sentence.trim())
     .filter(Boolean);
+
+  const expanded = [];
+  for (const sentence of baseSentences) {
+    expanded.push(sentence);
+
+    const clauseCandidates = containsCjk(sentence)
+      ? sentence.split(/[；，]/)
+      : sentence.split(/[;:]/);
+
+    for (const clause of clauseCandidates) {
+      const normalizedClause = clause.trim();
+      if (!normalizedClause || normalizedClause === sentence) {
+        continue;
+      }
+      if (normalizedClause.length < 18) {
+        continue;
+      }
+      expanded.push(normalizedClause);
+    }
+  }
+
+  return expanded;
 }
 
-function cleanSignal(sentence) {
+function cleanSignal(sentence, assetKey) {
   const cleaned = String(sentence)
     .replace(/^#+\s*/g, "")
     .replace(/^>+\s*/g, "")
+    .replace(/^\]\s*/g, "")
+    .replace(/^image\s+\d+\s+/i, "")
+    .replace(/^credit:\s*/i, "")
+    .replace(/^\d{4}年\d{1,2}月\d{1,2}日[，、]?\s*/u, "")
+    .replace(/^editor'?s note:\s*/i, "")
+    .replace(/^education\s*#+\s*stem education\s*#\s*/i, "")
+    .replace(/^[A-Za-z]+\s*\/\s*VCG via Getty\s*/i, "")
     .replace(/\[[^\]]+\]/g, "")
     .replace(/^[A-Z][^a-z]{2,}\s+/g, "")
     .replace(/^(And|But|Moreover|Still|Yet)\s+/i, "")
     .replace(/\s+/g, " ")
     .trim();
 
-  if (cleaned.length < 45 || cleaned.length > 280) {
+  const minLength = containsCjk(cleaned) ? 18 : 45;
+  if (cleaned.length < minLength || cleaned.length > 280) {
     return null;
   }
 
@@ -323,7 +354,19 @@ function cleanSignal(sentence) {
     return null;
   }
 
+  if (/wikiquote has quotations related|wikimedia commons has media related|external links|touching china annual person|credit:|image \d+|proceedings of the national academy/i.test(cleaned)) {
+    return null;
+  }
+
   if (/^ada lovelace\b/i.test(cleaned) && cleaned.split(" ").length < 12) {
+    return null;
+  }
+
+  if (assetKey === "values_and_tradeoffs" && !isValueBearingSignal(cleaned)) {
+    return null;
+  }
+
+  if (assetKey === "logic_patterns" && !isLogicBearingSignal(cleaned) && cleaned.length < 120) {
     return null;
   }
 
@@ -348,6 +391,10 @@ function selectSectionSignals({ assetKey, section, signals }) {
     }
 
     if (signal.score <= 0 && selected.length > 0) {
+      continue;
+    }
+
+    if (signal.score <= 0 && selected.length === 0 && requiresPositiveSignal(assetKey)) {
       continue;
     }
 
@@ -383,9 +430,13 @@ function scoreSignal(text, keywords, section) {
   return score;
 }
 
-function buildSectionSynthesis({ assetKey, section, sectionSignals }) {
+function buildSectionSynthesis({ assetKey, personaName, section, sectionSignals }) {
   if (sectionSignals.length === 0) {
     return "Working synthesis: current research does not yet provide a reliable first-pass claim for this section.";
+  }
+
+  if (prefersCjkSynthesis(personaName, sectionSignals)) {
+    return buildCjkSectionSynthesis(assetKey, section, sectionSignals);
   }
 
   const matchedThemes = rankThemes(sectionSignals);
@@ -428,23 +479,13 @@ function countThemeHits(signals, keywords) {
 }
 
 function buildKeywordFallback(signals) {
-  const tokens = new Map();
-  for (const signal of signals) {
-    for (const token of tokenize(signal.text)) {
-      tokens.set(token, (tokens.get(token) ?? 0) + 1);
-    }
-  }
+  const fragments = signals.map((signal) => compressSignal(signal.text)).filter(Boolean).slice(0, 3);
 
-  const topTokens = [...tokens.entries()]
-    .sort((left, right) => right[1] - left[1])
-    .slice(0, 4)
-    .map(([token]) => token);
-
-  if (topTokens.length === 0) {
+  if (fragments.length === 0) {
     return "Current signals are still too thin, so the section should remain explicitly provisional.";
   }
 
-  return `The current evidence clusters around ${topTokens.join(", ")}, so this section should be treated as a provisional pattern rather than settled canon.`;
+  return `Sources repeatedly point toward ${fragments.join("; ")}, so this section should be treated as a provisional but coherent pattern.`;
 }
 
 function tokenize(text) {
@@ -480,3 +521,96 @@ const STOPWORDS = new Set([
   "lovelace",
   "wrote"
 ]);
+
+function prefersCjkSynthesis(personaName, signals) {
+  if (containsCjk(personaName)) {
+    return true;
+  }
+  const cjkSignals = signals.filter((signal) => containsCjk(signal.text)).length;
+  return cjkSignals >= Math.ceil(signals.length / 2);
+}
+
+function buildCjkSectionSynthesis(assetKey, section, signals) {
+  const fragments = signals.map((signal) => compressSignal(signal.text)).filter(Boolean).slice(0, 3);
+
+  if (fragments.length === 0) {
+    return `工作综合：${describeSection(assetKey, section)}目前还缺少足够稳定的线索，暂时不能形成可靠初稿。`;
+  }
+
+  if (fragments.length === 1) {
+    return `工作综合：${describeSection(assetKey, section)}目前最稳定地指向“${fragments[0]}”，这一节可以先据此成稿，但仍建议后续人工压缩和去噪。`;
+  }
+
+  return `工作综合：${describeSection(assetKey, section)}反复围绕${fragments.join("；")}展开。这一节已经有初步轮廓，但仍建议后续人工压缩和去噪。`;
+}
+
+function compressSignal(text) {
+  const normalized = String(text)
+    .replace(/^["“”'']+|["“”'']+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const separators = containsCjk(normalized)
+    ? /[；：。！？]|，(?=.{20,})/
+    : /[;:!?]|,(?=.{20,})/;
+  const [head] = normalized.split(separators);
+  const compact = (head || normalized).trim();
+  const maxLength = containsCjk(compact) ? 48 : 120;
+
+  if (compact.length <= maxLength) {
+    return compact;
+  }
+
+  return `${compact.slice(0, maxLength).trim()}...`;
+}
+
+function isValueBearingSignal(text) {
+  return /believed|insisted|advised|warned|argued that|emphasized|preferred|rather than|should|must|independent thinking|answer|new direction|obsession|认为|主张|强调|坚持|不要|应该|不应|独立思考|判断|取舍|选择|方向|品味|痴迷/i.test(
+    text
+  );
+}
+
+function isLogicBearingSignal(text) {
+  return /method|habit|asked|argued|explained|told|suggested|plan|question|read|lecture|speech|style|approach|如何|怎样|方法|习惯|解释|论证|表达|风格|讲课|演讲|读书|问题/i.test(
+    text
+  );
+}
+
+function requiresPositiveSignal(assetKey) {
+  return assetKey === "values_and_tradeoffs" || assetKey === "logic_patterns";
+}
+
+function describeSection(assetKey, section) {
+  if (assetKey === "values_and_tradeoffs") {
+    switch (section) {
+      case "Priority Hierarchy":
+        return "这一人格的价值排序";
+      case "Conflict Rules":
+        return "这一人格在冲突中的取舍规则";
+      case "Acceptable Costs":
+        return "这一人格愿意承担的代价";
+      case "Defaults Under Uncertainty":
+        return "这一人格在不确定情境下的默认倾向";
+      default:
+        return "这一节";
+    }
+  }
+
+  if (assetKey === "logic_patterns") {
+    return "这一人格的思维与表达习惯";
+  }
+
+  if (assetKey === "biography") {
+    return "这一人格的成形线索";
+  }
+
+  if (assetKey === "library") {
+    return "这一人格反复返回的知识与模型";
+  }
+
+  if (assetKey === "sensory_bias") {
+    return "这一人格的注意力与情绪纹理";
+  }
+
+  return "这一节";
+}

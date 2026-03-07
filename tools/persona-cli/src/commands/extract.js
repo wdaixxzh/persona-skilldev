@@ -1,5 +1,5 @@
 import path from "node:path";
-import { ASSET_DEFINITIONS, buildAssetQuery, renderAssetTemplate } from "../core/assets.js";
+import { ASSET_DEFINITIONS, buildAssetQueries, renderAssetTemplate } from "../core/assets.js";
 import { compilePersona } from "../core/compiler.js";
 import { createManifest, loadManifest, saveManifest } from "../core/manifest.js";
 import { filterResultsForPersona } from "../core/research.js";
@@ -7,6 +7,7 @@ import { synthesizeAssetDraft } from "../core/synthesis.js";
 import { validatePersona } from "../core/validation.js";
 import { resolvePersonasRoot, resolveWorkspaceRoot } from "../core/workspace.js";
 import {
+  canonicalizeUrl,
   ensureDir,
   fileExists,
   readJson,
@@ -29,6 +30,10 @@ export async function runExtract({ args, flags, cwd }) {
   const personaDir = path.join(personasRoot, slug);
   const manifestPath = path.join(personaDir, "manifest.json");
   const providerName = flags.provider ?? "tavily";
+  const aliases = String(flags.alias ?? "")
+    .split(",")
+    .map((alias) => alias.trim())
+    .filter(Boolean);
   const shouldResume = Boolean(flags.resume);
   const shouldCompile = Boolean(flags.compile);
 
@@ -46,27 +51,37 @@ export async function runExtract({ args, flags, cwd }) {
     });
 
   const sourceCatalog = (await readJson(path.join(personaDir, "sources", "research.json"), [])) ?? [];
-  const sourceIdByUrl = new Map(sourceCatalog.map((source) => [source.url, source.id]));
+  const sourceIdByUrl = new Map(
+    sourceCatalog.map((source) => [source.canonicalUrl ?? canonicalizeUrl(source.url), source.id])
+  );
   const researchByAsset = {};
   const warnings = [];
 
   try {
     const provider = getProvider(providerName);
     for (const asset of ASSET_DEFINITIONS) {
-      const query = buildAssetQuery(personaName, asset.key);
-      const rawResults = await provider.search(query, {
-        maxResults: Number(flags["max-results"] ?? 5),
-        searchDepth: flags["search-depth"] ?? "advanced"
-      });
+      const queries = buildAssetQueries(personaName, aliases, asset.key);
+      const rawResults = [];
+
+      for (const query of queries) {
+        const queryResults = await provider.search(query, {
+          maxResults: Number(flags["max-results"] ?? 5),
+          searchDepth: flags["search-depth"] ?? "advanced"
+        });
+        rawResults.push(...queryResults);
+      }
+
       const results = filterResultsForPersona({
         personaName,
+        aliases,
         assetKey: asset.key,
         results: rawResults
       });
 
       researchByAsset[asset.key] = results;
       for (const result of results) {
-        const existingId = sourceIdByUrl.get(result.url);
+        const canonicalUrl = result.canonicalUrl ?? canonicalizeUrl(result.url);
+        const existingId = sourceIdByUrl.get(canonicalUrl);
         if (existingId) {
           const existingSource = sourceCatalog.find((source) => source.id === existingId);
           if (existingSource && !existingSource.assetKeys.includes(asset.key)) {
@@ -76,11 +91,12 @@ export async function runExtract({ args, flags, cwd }) {
         }
 
         const newId = `S${sourceCatalog.length + 1}`;
-        sourceIdByUrl.set(result.url, newId);
+        sourceIdByUrl.set(canonicalUrl, newId);
         sourceCatalog.push({
           id: newId,
           title: result.title,
           url: result.url,
+          canonicalUrl,
           provider: providerName,
           retrievedAt: toIsoString(),
           summary: result.summary ?? "",
@@ -117,6 +133,7 @@ export async function runExtract({ args, flags, cwd }) {
     name: personaName,
     slug,
     searchProvider: providerName,
+    aliases,
     sources: sourceCatalog,
     nextActions: [
       "Review the five markdown assets and replace placeholders with synthesized persona material.",

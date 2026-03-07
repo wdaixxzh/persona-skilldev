@@ -119,7 +119,28 @@ export function renderAssetTemplate(asset, personaName, researchLeads = []) {
 }
 
 export function buildAssetQuery(personaName, assetKey) {
-  const quotedName = `"${personaName}"`;
+  const quotedName = personaName.includes('"') ? personaName : `"${personaName}"`;
+  const isCjkName = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(
+    personaName
+  );
+
+  if (isCjkName) {
+    switch (assetKey) {
+      case "biography":
+        return `${quotedName} 生平 成长 早年 转折 经历 传记 回忆`;
+      case "library":
+        return `${quotedName} 思想 影响 读书 导师 学术观点 方法 对称 理论`;
+      case "sensory_bias":
+        return `${quotedName} 性格 喜好 厌恶 习惯 回忆 细节 日常`;
+      case "logic_patterns":
+        return `${quotedName} 演讲 讲课 风格 表达 论证 访谈 语录 方法`;
+      case "values_and_tradeoffs":
+        return `${quotedName} 价值观 原则 取舍 信念 选择 访谈 独立思考 真理 学术态度 品味 研究方向`;
+      default:
+        return `${quotedName} ${assetKey}`;
+    }
+  }
+
   switch (assetKey) {
     case "biography":
       return `${quotedName} formative experiences turning points upbringing letters biography`;
@@ -134,4 +155,8 @@ export function buildAssetQuery(personaName, assetKey) {
     default:
       return `${quotedName} ${assetKey}`;
   }
+}
+
+export function buildAssetQueries(personaName, aliases = [], assetKey) {
+  return [...new Set([buildAssetQuery(personaName, assetKey), ...aliases.map((alias) => buildAssetQuery(alias, assetKey))])];
 }

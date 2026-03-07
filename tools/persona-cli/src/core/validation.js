@@ -10,6 +10,21 @@ const THRESHOLDS = {
   values_and_tradeoffs: 300
 };
 
+const SEMANTIC_ANCHORS = {
+  biography:
+    /born|childhood|family|mother|father|early|moved|mentor|war|formation|interpreted|生平|成长|早年|家庭|父亲|母亲|求学|战乱|转折/gi,
+  library:
+    /mentor|book|books|influence|theory|model|framework|symmetry|read|reading|思想|导师|读书|理论|模型|方法|影响|学术/gi,
+  sensory_bias:
+    /habit|liked|loved|hated|noticed|comfort|calm|disgust|attention|texture|习惯|喜好|厌恶|回忆|细节|性格|注意/gi,
+  logic_patterns:
+    /method|habit|explained|argued|asked|question|plan|style|speech|lecture|read|writing|方法|习惯|解释|论证|表达|风格|讲课|演讲/gi,
+  values_and_tradeoffs:
+    /principle|truth|belief|discipline|integrity|independent thinking|should|must|prefer|rather than|judgment|taste|direction|courage|原则|真理|信念|独立思考|学术态度|判断|取舍|选择|坚持|不应|应该|方向|品味/gi
+};
+
+const NOISE_PATTERNS = /wikiquote has quotations related|wikimedia commons has media related|external links|touching china annual person/i;
+
 export async function validatePersona(personaDir, manifest) {
   const warnings = [];
   const details = [];
@@ -45,12 +60,30 @@ export async function validatePersona(personaDir, manifest) {
       .join("\n")
       .trim();
     const todoCount = (content.match(/TODO|placeholder/gi) || []).length;
+    const unsupportedSectionCount =
+      (content.match(/No clear source-backed signal surfaced yet\./g) || []).length +
+      (content.match(/current research does not yet provide a reliable first-pass claim/gi) || []).length;
     const signalLength = contentWithoutComments.length;
     const threshold = THRESHOLDS[asset.key] ?? 250;
     let completeness = Math.min(1, signalLength / threshold);
+    const anchorCount = countMatches(contentWithoutComments, SEMANTIC_ANCHORS[asset.key]);
 
     if (todoCount > 0) {
       completeness = Math.max(0, completeness - Math.min(0.35, todoCount * 0.05));
+    }
+
+    if (anchorCount === 0) {
+      completeness = Math.min(completeness, 0.4);
+    } else if (anchorCount === 1) {
+      completeness = Math.min(completeness, 0.6);
+    }
+
+    if (NOISE_PATTERNS.test(contentWithoutComments)) {
+      completeness = Math.min(completeness, 0.4);
+    }
+
+    if (unsupportedSectionCount > 0) {
+      completeness = Math.max(0, completeness - unsupportedSectionCount * 0.12);
     }
 
     let status = "draft";
@@ -176,4 +209,13 @@ function classifyReadiness({ required }) {
     return "low";
   }
   return "blocked";
+}
+
+function countMatches(content, pattern) {
+  if (!pattern) {
+    return 0;
+  }
+
+  const matches = String(content).match(pattern);
+  return matches ? matches.length : 0;
 }
