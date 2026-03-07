@@ -10,6 +10,8 @@ Run directly from the repository root:
 node ./tools/persona-cli/src/cli.js extract "Example Name" --strategy search-first --provider tavily
 node ./tools/persona-cli/src/cli.js extract "Yang Zhenning" --subject-type public-figure --strategy auto
 node ./tools/persona-cli/src/cli.js extract "Yang Zhenning" --strategy hybrid --resume --provider tavily
+node ./tools/persona-cli/src/cli.js extract "Yang Zhenning" --subject-type public-figure --strategy model-first --synthesis llm --llm-model gpt-4.1-mini
+node ./tools/persona-cli/src/cli.js extract "Yang Zhenning" --strategy hybrid --synthesis llm --provider tavily --llm-model gpt-4.1-mini
 node ./tools/persona-cli/src/cli.js validate example_name
 node ./tools/persona-cli/src/cli.js compile example_name --mode advisory --task "Help with product strategy"
 node ./tools/persona-cli/src/cli.js doctor example_name --fix
@@ -31,13 +33,25 @@ node ./tools/persona-cli/src/cli.js doctor example_name --fix
 - `hybrid`: for verification or cleanup after a model-led first pass. Use it with `--resume` if you do not want to overwrite existing asset files.
 - `auto`: resolves from `--subject-type`. `public-figure` and `fictional` resolve to `model-first`; everything else resolves to `search-first`.
 
+## Synthesis Modes
+
+- `template`: scaffold only. Useful when no LLM is configured.
+- `heuristic`: use the built-in rule-based synthesis layer.
+- `llm`: use an OpenAI-compatible chat completion endpoint to synthesize persona assets.
+- `auto`: resolves from extraction strategy. `model-first` prefers LLM if configured, `hybrid` prefers LLM if configured, and `search-first` stays heuristic by default.
+
 ## Environment
 
 Copy `.env.example` to `.env` or export:
 
 ```text
 TAVILY_API_KEY
+PERSONA_LLM_API_KEY
+PERSONA_LLM_MODEL
+PERSONA_LLM_BASE_URL
 ```
+
+The LLM settings fall back to `OPENAI_API_KEY`, `OPENAI_MODEL`, and `OPENAI_BASE_URL`, so any OpenAI-compatible endpoint can be used.
 
 ## Layout
 

@@ -1,3 +1,4 @@
+import { createOpenAiCompatibleProvider } from "./openai-compatible.js";
 import { tavilyProvider } from "./tavily.js";
 
 export function getProvider(name) {
@@ -6,4 +7,12 @@ export function getProvider(name) {
   }
 
   throw new Error(`Unsupported provider: ${name}`);
+}
+
+export function getLlmProvider(name, config = {}) {
+  if (!name || name === "openai-compatible") {
+    return createOpenAiCompatibleProvider(config);
+  }
+
+  throw new Error(`Unsupported LLM provider: ${name}`);
 }

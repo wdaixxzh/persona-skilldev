@@ -119,7 +119,7 @@ function printHelp() {
       "persona CLI",
       "",
       "Commands:",
-      "  extract <name> [--strategy auto|model-first|search-first|hybrid] [--subject-type auto|public-figure|private-person|fictional] [--provider tavily] [--compile] [--json]",
+      "  extract <name> [--strategy auto|model-first|search-first|hybrid] [--synthesis auto|template|heuristic|llm] [--subject-type auto|public-figure|private-person|fictional] [--provider tavily] [--llm-provider openai-compatible] [--llm-model <model>] [--compile] [--json]",
       "  validate <persona> [--json]",
       "  compile <persona> --mode <advisory|creative|critic> --task <text> [--force] [--json]",
       "  doctor <persona> [--fix] [--json]",

@@ -3,8 +3,10 @@ import { ASSET_DEFINITIONS, buildAssetQueries, renderAssetTemplate } from "../co
 import { compilePersona } from "../core/compiler.js";
 import {
   buildNextActionsForStrategy,
-  resolveExtractionStrategy
+  resolveExtractionStrategy,
+  resolveSynthesisStrategy
 } from "../core/extraction-strategy.js";
+import { synthesizeAssetWithLlm } from "../core/llm-synthesis.js";
 import { createManifest, loadManifest, saveManifest } from "../core/manifest.js";
 import { filterResultsForPersona } from "../core/research.js";
 import { synthesizeAssetDraft } from "../core/synthesis.js";
@@ -20,7 +22,7 @@ import {
   writeJson,
   writeText
 } from "../core/utils.js";
-import { getProvider } from "../providers/index.js";
+import { getLlmProvider, getProvider } from "../providers/index.js";
 
 export async function runExtract({ args, flags, cwd }) {
   const personaName = args[0];
@@ -39,6 +41,20 @@ export async function runExtract({ args, flags, cwd }) {
     subjectType
   });
   const providerName = strategy.searchEnabled ? flags.provider ?? "tavily" : null;
+  const llmProviderName = flags["llm-provider"] ?? process.env.PERSONA_LLM_PROVIDER ?? "openai-compatible";
+  const llmConfig = {
+    model: flags["llm-model"] ?? process.env.PERSONA_LLM_MODEL ?? process.env.OPENAI_MODEL ?? null,
+    baseUrl:
+      flags["llm-base-url"] ?? process.env.PERSONA_LLM_BASE_URL ?? process.env.OPENAI_BASE_URL ?? null,
+    apiKey: process.env.PERSONA_LLM_API_KEY ?? process.env.OPENAI_API_KEY ?? null,
+    temperature: Number(flags.temperature ?? 0.2),
+    maxTokens: Number(flags["max-tokens"] ?? 2600)
+  };
+  const synthesisStrategy = resolveSynthesisStrategy({
+    extractionStrategy: strategy,
+    requestedMode: flags.synthesis ?? "auto",
+    llmAvailable: Boolean(llmConfig.model && llmConfig.apiKey)
+  });
   const aliases = String(flags.alias ?? "")
     .split(",")
     .map((alias) => alias.trim())
@@ -57,7 +73,8 @@ export async function runExtract({ args, flags, cwd }) {
       name: personaName,
       slug,
       provider: providerName,
-      strategy
+      strategy,
+      synthesisStrategy
     });
 
   const sourceCatalog = (await readJson(path.join(personaDir, "sources", "research.json"), [])) ?? [];
@@ -66,6 +83,10 @@ export async function runExtract({ args, flags, cwd }) {
   );
   const researchByAsset = {};
   const warnings = [];
+  const llmProvider =
+    synthesisStrategy.resolvedMode === "llm"
+      ? getLlmProvider(llmProviderName, llmConfig)
+      : null;
 
   if (strategy.searchEnabled) {
     try {
@@ -119,8 +140,12 @@ export async function runExtract({ args, flags, cwd }) {
       warnings.push(`Search step skipped or failed: ${error.message}`);
     }
   } else {
+    warnings.push("Search step skipped by strategy.");
+  }
+
+  if (strategy.resolvedMode === "model-first" && synthesisStrategy.resolvedMode === "template") {
     warnings.push(
-      "Search step skipped by strategy: model-first mode only scaffolds the persona and expects a model-led first draft."
+      "LLM synthesis is not configured, so model-first mode fell back to guided templates only."
     );
   }
 
@@ -133,7 +158,18 @@ export async function runExtract({ args, flags, cwd }) {
 
     const leads = researchByAsset[asset.key] ?? [];
     const content =
-      leads.length > 0
+      synthesisStrategy.resolvedMode === "llm"
+        ? await synthesizeAssetWithLlm({
+            asset,
+            personaName,
+            aliases,
+            strategy,
+            results: leads,
+            sourceIdByUrl,
+            llmProvider,
+            llmConfig
+          })
+        : leads.length > 0
         ? synthesizeAssetDraft({
             asset,
             personaName,
@@ -153,9 +189,14 @@ export async function runExtract({ args, flags, cwd }) {
     slug,
     searchProvider: providerName,
     extractionStrategy: strategy,
+    synthesisStrategy: {
+      ...synthesisStrategy,
+      provider: synthesisStrategy.resolvedMode === "llm" ? llmProviderName : null,
+      model: synthesisStrategy.resolvedMode === "llm" ? llmConfig.model : null
+    },
     aliases,
     sources: sourceCatalog,
-    nextActions: buildNextActionsForStrategy(strategy)
+    nextActions: buildNextActionsForStrategy(strategy, synthesisStrategy)
   };
 
   for (const asset of ASSET_DEFINITIONS) {
@@ -190,7 +231,12 @@ export async function runExtract({ args, flags, cwd }) {
       `Persona root: ${personasRoot}`,
       `Extraction strategy: ${strategy.resolvedMode} (requested ${strategy.requestedMode}, subject type ${strategy.subjectType})`,
       `Strategy summary: ${strategy.summary}`,
+      `Synthesis mode: ${synthesisStrategy.resolvedMode} (requested ${synthesisStrategy.requestedMode})`,
+      `Synthesis summary: ${synthesisStrategy.summary}`,
       `Search provider: ${providerName ?? "none"}`,
+      ...(synthesisStrategy.resolvedMode === "llm"
+        ? [`LLM provider: ${llmProviderName} (${llmConfig.model})`]
+        : []),
       validation.summary,
       ...(compileResult ? [compileResult.summary] : [])
     ],
@@ -200,6 +246,7 @@ export async function runExtract({ args, flags, cwd }) {
       personaDir,
       manifestPath,
       extractionStrategy: strategy,
+      synthesisStrategy,
       validation,
       compileResult
     }

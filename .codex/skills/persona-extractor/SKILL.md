@@ -22,6 +22,12 @@ For well-known public figures or fictional characters, prefer:
 node tools/persona-cli/src/cli.js extract "<Target Name>" --subject-type public-figure --strategy auto --json
 ```
 
+If an OpenAI-compatible LLM is configured and you want a real model-led first draft instead of a scaffold, prefer:
+
+```powershell
+node tools/persona-cli/src/cli.js extract "<Target Name>" --subject-type public-figure --strategy model-first --synthesis llm --llm-model "<Model>" --json
+```
+
 If you already have a model-led draft and want search-backed verification without overwriting files, rerun:
 
 ```powershell
@@ -35,7 +41,9 @@ node tools/persona-cli/src/cli.js extract "<Target Name>" --strategy hybrid --re
    - sensory bias
    - logic patterns
    - values and tradeoffs
-5. In `model-first`, the CLI will scaffold the five assets with mode-aware guidance and record that the first draft should come from stable model/world knowledge.
+5. In `model-first`, the CLI will either:
+   - generate a real LLM first draft when `--synthesis llm` is configured, or
+   - scaffold the five assets with mode-aware guidance when no LLM provider is available.
 6. Review and tighten the draft where source snippets are noisy or too literal.
 7. Run validation:
 
@@ -59,6 +67,7 @@ node tools/persona-cli/src/cli.js compile <slug> --mode advisory --task "<Task>"
 - Keep source traceability in `manifest.json` and `sources/research.json`.
 - Treat auto-synthesized drafts as a working starting point, not finished canon.
 - For public figures, prefer model-first drafting before paying the cost of search verification.
+- When an LLM draft exists, use `hybrid --resume` to collect evidence without destroying the original draft.
 
 ## Recovery
 

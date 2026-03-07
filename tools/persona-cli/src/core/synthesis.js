@@ -355,7 +355,7 @@ export function extractPromptReadyAsset(content) {
     if (kept.length === 0 && line.startsWith("# ")) {
       continue;
     }
-    if (line === "## Source Map") {
+    if (line === "## Source Map" || line === "## Synthesis Notes") {
       break;
     }
     if (line === "### Evidence") {
@@ -368,7 +368,11 @@ export function extractPromptReadyAsset(content) {
     if (inEvidence) {
       continue;
     }
-    if (line.startsWith("> Purpose:") || line.startsWith("> Draft status:")) {
+    if (
+      line.startsWith("> Purpose:") ||
+      line.startsWith("> Draft status:") ||
+      line.startsWith("> Synthesis provider:")
+    ) {
       continue;
     }
     kept.push(line);
