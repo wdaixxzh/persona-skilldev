@@ -124,7 +124,7 @@ function printHelp() {
       "",
       "Commands:",
       "  extract <name> [--strategy auto|model-first|search-first|hybrid] [--synthesis auto|template|heuristic|llm] [--subject-type auto|public-figure|private-person|fictional] [--provider tavily] [--llm-provider openai-compatible] [--llm-model <model>] [--compile] [--json]",
-      "  refine <persona> [--asset default|all|values_and_tradeoffs,logic_patterns] [--synthesis auto|heuristic|llm] [--llm-provider openai-compatible] [--llm-model <model>] [--json]",
+      "  refine <persona> [--asset default|all|values_and_tradeoffs,logic_patterns] [--synthesis auto|heuristic|llm] [--from-verification] [--claim-status weakly_supported,unsupported] [--llm-provider openai-compatible] [--llm-model <model>] [--json]",
       "  verify <persona> [--asset default|all|values_and_tradeoffs,logic_patterns] [--json]",
       "  validate <persona> [--json]",
       "  compile <persona> --mode <advisory|creative|critic> --task <text> [--force] [--json]",

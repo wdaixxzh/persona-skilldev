@@ -57,13 +57,19 @@ node tools/persona-cli/src/cli.js refine <slug> --asset default --synthesis auto
 node tools/persona-cli/src/cli.js verify <slug> --asset default --json
 ```
 
-9. Run validation:
+9. If verification reports `weakly_supported` or `unsupported` claims, run a targeted cleanup pass:
+
+```powershell
+node tools/persona-cli/src/cli.js refine <slug> --from-verification --claim-status weakly_supported,unsupported --json
+```
+
+10. Run validation:
 
 ```powershell
 node tools/persona-cli/src/cli.js validate <slug> --json
 ```
 
-10. If the persona is compilable, either:
+11. If the persona is compilable, either:
    - stop and hand off to `persona-compiler`, or
    - continue directly with:
 
@@ -82,6 +88,7 @@ node tools/persona-cli/src/cli.js compile <slug> --mode advisory --task "<Task>"
 - When an LLM draft exists, use `hybrid --resume` to collect evidence without destroying the original draft.
 - Use `refine` as the second stage when the draft exists but still feels too literal, too stitched, or too second-hand.
 - Use `verify` to separate source-backed claims from weak or model-only claims before promoting the persona to long-lived use.
+- After `verify`, prefer `refine --from-verification` over a blind full refine so the stable sections stay untouched.
 
 ## Recovery
 

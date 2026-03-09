@@ -4,8 +4,16 @@ import { collectDocumentSourceIds, parseAssetDocument, renderAssetDocument } fro
 import { containsCjk, readJson, readText, trimExcerpt, writeText } from "./utils.js";
 
 export const DEFAULT_REFINE_ASSET_KEYS = ["values_and_tradeoffs", "logic_patterns"];
+const DEFAULT_TARGET_CLAIM_STATUSES = ["weakly_supported", "unsupported"];
 
 const VALID_REFINE_SYNTHESIS_MODES = new Set(["auto", "heuristic", "llm"]);
+const VALID_TARGET_CLAIM_STATUSES = new Set([
+  "source_backed",
+  "source_consistent",
+  "weakly_supported",
+  "unsupported",
+  "model_only"
+]);
 const RUNTIME_NOISE_PATTERNS = [
   /working synthesis[:：]/gi,
   /review and refine before treating this persona asset as canonical/gi,
@@ -64,6 +72,24 @@ export function resolveRefineAssetKeys(requestedAssets = null) {
   return [...new Set(requested.filter((item) => validKeys.has(item)))];
 }
 
+export function resolveTargetClaimStatuses(requestedStatuses = null) {
+  const normalized = String(requestedStatuses ?? DEFAULT_TARGET_CLAIM_STATUSES.join(","))
+    .trim()
+    .toLowerCase();
+
+  if (!normalized) {
+    return [...DEFAULT_TARGET_CLAIM_STATUSES];
+  }
+
+  const requested = normalized
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  const filtered = [...new Set(requested.filter((item) => VALID_TARGET_CLAIM_STATUSES.has(item)))];
+  return filtered.length > 0 ? filtered : [...DEFAULT_TARGET_CLAIM_STATUSES];
+}
+
 export function resolveRefineSynthesisMode({ requestedMode = "auto", llmAvailable = false }) {
   const normalizedRequestedMode = normalizeValue(requestedMode, VALID_REFINE_SYNTHESIS_MODES, "auto");
   let resolvedMode = normalizedRequestedMode;
@@ -92,6 +118,7 @@ export async function refinePersona({
   manifest,
   assetKeys = DEFAULT_REFINE_ASSET_KEYS,
   synthesisStrategy,
+  verificationFilter = null,
   llmProvider = null,
   llmConfig = {}
 }) {
@@ -99,6 +126,37 @@ export async function refinePersona({
   const details = [];
   const warnings = [];
   const sourceById = new Map(sourceCatalog.map((source) => [source.id, source]));
+  const verificationSelection = verificationFilter?.enabled
+    ? await loadVerificationSelection({
+        personaDir,
+        assetKeys,
+        targetStatuses: verificationFilter.targetStatuses
+      })
+    : null;
+
+  if (verificationSelection) {
+    warnings.push(...verificationSelection.warnings);
+    if (verificationSelection.matchedSections === 0) {
+      manifest.nextActions = [
+        "No verification-flagged sections matched the current refine filter.",
+        "Run verify again after updating sources or widen the refine claim-status filter if needed.",
+        "Run compile when you are comfortable with the current verification status."
+      ];
+
+      return {
+        ok: true,
+        summary: `No verification-flagged sections matched ${manifest.name}.`,
+        details: [
+          `Target claim statuses: ${verificationSelection.targetStatuses.join(", ")}`,
+          "No asset sections required targeted refinement under the current verification filter."
+        ],
+        warnings
+      };
+    }
+  }
+
+  let targetedSectionCount = 0;
+  let targetedClaimCount = 0;
 
   for (const assetKey of assetKeys) {
     const asset = ASSET_DEFINITIONS.find((item) => item.key === assetKey);
@@ -111,6 +169,14 @@ export async function refinePersona({
     const rawContent = await readText(assetPath);
     const document = parseAssetDocument(rawContent);
     const mergedSourceMap = buildSourceMap({ assetKey, document, sourceCatalog, sourceById });
+    const sectionTargets = verificationSelection?.byAsset.get(asset.key) ?? null;
+
+    if (verificationSelection && (!sectionTargets || sectionTargets.size === 0)) {
+      details.push(
+        `Skipped ${asset.fileName}: no ${verificationSelection.targetStatuses.join(", ")} claims were flagged in verification.`
+      );
+      continue;
+    }
 
     const refined =
       synthesisStrategy.resolvedMode === "llm"
@@ -120,13 +186,15 @@ export async function refinePersona({
             aliases: manifest.aliases ?? [],
             document,
             sourceMap: mergedSourceMap,
+            sectionTargets,
             llmProvider,
             llmConfig
           })
         : refineAssetHeuristically({
             asset,
             document,
-            sourceMap: mergedSourceMap
+            sourceMap: mergedSourceMap,
+            sectionTargets
           });
 
     const nextDocument = renderAssetDocument({
@@ -147,9 +215,13 @@ export async function refinePersona({
       role: asset.role,
       sourceCount: countAssetSources(asset.key, sourceCatalog)
     };
+    targetedSectionCount += sectionTargets?.size ?? asset.sections.length;
+    targetedClaimCount += countTargetClaims(sectionTargets);
 
     details.push(
-      `Refined ${asset.fileName} with ${synthesisStrategy.resolvedMode} cleanup over ${mergedSourceMap.size} source references.`
+      `Refined ${asset.fileName} with ${synthesisStrategy.resolvedMode} cleanup over ${mergedSourceMap.size} source references${
+        sectionTargets ? ` (${sectionTargets.size} targeted sections)` : ""
+      }.`
     );
   }
 
@@ -157,6 +229,10 @@ export async function refinePersona({
     at: new Date().toISOString(),
     assets: assetKeys,
     synthesisMode: synthesisStrategy.resolvedMode,
+    fromVerification: Boolean(verificationSelection),
+    targetClaimStatuses: verificationSelection?.targetStatuses ?? [],
+    targetSectionCount: targetedSectionCount,
+    targetClaimCount: targetedClaimCount,
     provider: synthesisStrategy.resolvedMode === "llm" ? llmProvider?.name ?? null : null,
     model: synthesisStrategy.resolvedMode === "llm" ? llmConfig.model ?? null : null
   };
@@ -165,12 +241,15 @@ export async function refinePersona({
   manifest.nextActions = buildNextActionsForRefine({
     assetKeys,
     synthesisStrategy,
-    hasSources: sourceCatalog.length > 0
+    hasSources: sourceCatalog.length > 0,
+    fromVerification: Boolean(verificationSelection)
   });
 
   return {
     ok: true,
-    summary: `Refined ${assetKeys.length} asset${assetKeys.length === 1 ? "" : "s"} for ${manifest.name}.`,
+    summary: verificationSelection
+      ? `Refined ${targetedSectionCount} verification-flagged section${targetedSectionCount === 1 ? "" : "s"} for ${manifest.name}.`
+      : `Refined ${assetKeys.length} asset${assetKeys.length === 1 ? "" : "s"} for ${manifest.name}.`,
     details,
     warnings
   };
@@ -215,7 +294,7 @@ function buildSourceMap({ assetKey, document, sourceCatalog, sourceById }) {
   return merged;
 }
 
-function refineAssetHeuristically({ asset, document, sourceMap }) {
+function refineAssetHeuristically({ asset, document, sourceMap, sectionTargets = null }) {
   const sections = new Map();
 
   for (const sectionName of asset.sections) {
@@ -224,17 +303,27 @@ function refineAssetHeuristically({ asset, document, sourceMap }) {
       evidence: [],
       sourceIds: []
     };
+    const sectionTarget = sectionTargets?.get(sectionName) ?? null;
+
+    if (sectionTargets && !sectionTarget) {
+      sections.set(sectionName, current);
+      continue;
+    }
+
     const sourceIds = [...new Set(current.sourceIds)].slice(0, 3);
     const evidence = chooseEvidence({
       evidence: current.evidence,
-      sourceIds,
-      sourceMap
+      sourceIds: sectionTarget?.preferredSourceIds?.length > 0 ? sectionTarget.preferredSourceIds : sourceIds,
+      sourceMap,
+      suppressedClaims: sectionTarget?.targetClaims ?? []
     });
 
     const synthesis = cleanupSynthesis({
       sectionName,
       synthesis: current.synthesis,
-      evidence
+      evidence,
+      preferredClaims: sectionTarget?.strongClaims ?? [],
+      suppressedClaims: sectionTarget?.targetClaims ?? []
     });
 
     sections.set(sectionName, {
@@ -262,6 +351,7 @@ async function refineAssetWithLlm({
   aliases = [],
   document,
   sourceMap,
+  sectionTargets = null,
   llmProvider,
   llmConfig = {}
 }) {
@@ -293,6 +383,7 @@ async function refineAssetWithLlm({
           aliases,
           document,
           sourcePackets,
+          sectionTargets,
           useChinese
         })
       }
@@ -304,7 +395,8 @@ async function refineAssetWithLlm({
     asset,
     document,
     rawSections: parsed.sections ?? parsed,
-    sourceMap
+    sourceMap,
+    sectionTargets
   });
 
   return {
@@ -344,13 +436,23 @@ function buildRefineSystemPrompt({ useChinese, hasSources }) {
   ].join(" ");
 }
 
-function buildRefineUserPrompt({ asset, personaName, aliases, document, sourcePackets, useChinese }) {
-  const currentSections = asset.sections
+function buildRefineUserPrompt({
+  asset,
+  personaName,
+  aliases,
+  document,
+  sourcePackets,
+  sectionTargets,
+  useChinese
+}) {
+  const sectionNames = sectionTargets ? [...sectionTargets.keys()] : asset.sections;
+  const currentSections = sectionNames
     .map((sectionName) => {
       const section = document.sections.get(sectionName) ?? {
         synthesis: "",
         evidence: []
       };
+      const target = sectionTargets?.get(sectionName) ?? null;
 
       return [
         `## ${sectionName}`,
@@ -358,7 +460,19 @@ function buildRefineUserPrompt({ asset, personaName, aliases, document, sourcePa
         section.synthesis || "(empty)",
         "",
         "Current evidence:",
-        ...(section.evidence.length > 0 ? section.evidence.map((item) => `- ${item}`) : ["- (none)"])
+        ...(section.evidence.length > 0 ? section.evidence.map((item) => `- ${item}`) : ["- (none)"]),
+        ...(target
+          ? [
+              "",
+              "Verification targets:",
+              ...(target.targetClaims.length > 0
+                ? target.targetClaims.map((item) => `- Remove or soften: ${item}`)
+                : ["- (none)"]),
+              ...(target.strongClaims.length > 0
+                ? ["", "Keep if stable:", ...target.strongClaims.map((item) => `- ${item}`)]
+                : [])
+            ]
+          : [])
       ].join("\n");
     })
     .join("\n\n");
@@ -382,8 +496,8 @@ function buildRefineUserPrompt({ asset, personaName, aliases, document, sourcePa
       `Asset: ${asset.title}`,
       `Purpose: ${document.purpose || asset.purpose}`,
       "",
-      "Refine each section into one dense paragraph of 2-4 sentences.",
-      "Keep what is stable, cut noise, and do not overclaim.",
+      "Refine each targeted section into one dense paragraph of 2-4 sentences.",
+      "Keep what is stable, cut noise, and explicitly soften or remove claims that were flagged by verification.",
       'Return JSON in exactly this shape: { "sections": { "Section Name": { "synthesis": "...", "evidenceIds": ["S1","S2"] } } }',
       "",
       "Current draft:",
@@ -400,8 +514,8 @@ function buildRefineUserPrompt({ asset, personaName, aliases, document, sourcePa
     `Asset: ${asset.title}`,
     `Purpose: ${document.purpose || asset.purpose}`,
     "",
-    "Refine each section into one dense paragraph of 2-4 sentences.",
-    "Keep what is stable, cut noise, and do not overclaim.",
+    "Refine each targeted section into one dense paragraph of 2-4 sentences.",
+    "Keep what is stable, cut noise, and explicitly soften or remove claims that were flagged by verification.",
     'Return JSON in exactly this shape: { "sections": { "Section Name": { "synthesis": "...", "evidenceIds": ["S1","S2"] } } }',
     "",
     "Current draft:",
@@ -412,7 +526,7 @@ function buildRefineUserPrompt({ asset, personaName, aliases, document, sourcePa
   ].join("\n");
 }
 
-function normalizeRefinedSections({ asset, document, rawSections, sourceMap }) {
+function normalizeRefinedSections({ asset, document, rawSections, sourceMap, sectionTargets = null }) {
   const validSourceIds = new Set(sourceMap.keys());
   const sections = new Map();
 
@@ -422,19 +536,35 @@ function normalizeRefinedSections({ asset, document, rawSections, sourceMap }) {
       evidence: [],
       sourceIds: []
     };
+    const sectionTarget = sectionTargets?.get(sectionName) ?? null;
+
+    if (sectionTargets && !sectionTarget) {
+      sections.set(sectionName, previous);
+      continue;
+    }
     const payload = rawSections?.[sectionName] ?? {};
     const synthesis = normalizeParagraph(payload.synthesis) || cleanupSynthesis({
       sectionName,
       synthesis: previous.synthesis,
-      evidence: previous.evidence
+      evidence: previous.evidence,
+      preferredClaims: sectionTarget?.strongClaims ?? [],
+      suppressedClaims: sectionTarget?.targetClaims ?? []
     });
     const sourceIds = Array.isArray(payload.evidenceIds)
       ? [...new Set(payload.evidenceIds.filter((id) => validSourceIds.has(id)))]
-      : [...new Set(previous.sourceIds.filter((id) => validSourceIds.has(id)))];
+      : [
+          ...new Set(
+            (sectionTarget?.preferredSourceIds?.length > 0
+              ? sectionTarget.preferredSourceIds
+              : previous.sourceIds
+            ).filter((id) => validSourceIds.has(id))
+          )
+        ];
     const evidence = chooseEvidence({
       evidence: previous.evidence,
       sourceIds,
-      sourceMap
+      sourceMap,
+      suppressedClaims: sectionTarget?.targetClaims ?? []
     });
 
     sections.set(sectionName, {
@@ -447,11 +577,14 @@ function normalizeRefinedSections({ asset, document, rawSections, sourceMap }) {
   return sections;
 }
 
-function chooseEvidence({ evidence, sourceIds, sourceMap }) {
+function chooseEvidence({ evidence, sourceIds, sourceMap, suppressedClaims = [] }) {
   const kept = [];
   const seen = new Set();
 
   for (const item of evidence ?? []) {
+    if (matchesAnyClaim(item, suppressedClaims)) {
+      continue;
+    }
     const sourceId = extractSourceIds(item)[0];
     if (sourceId && sourceIds.length > 0 && !sourceIds.includes(sourceId)) {
       continue;
@@ -485,9 +618,29 @@ function chooseEvidence({ evidence, sourceIds, sourceMap }) {
   return kept.slice(0, 4);
 }
 
-function cleanupSynthesis({ sectionName, synthesis, evidence }) {
+function cleanupSynthesis({
+  sectionName,
+  synthesis,
+  evidence,
+  preferredClaims = [],
+  suppressedClaims = []
+}) {
+  const preferredSentences = preferredClaims
+    .map((item) => normalizeParagraph(item))
+    .filter((item) => item && !matchesAnyClaim(item, suppressedClaims))
+    .flatMap((item) => splitIntoSentences(item))
+    .filter(isUsableSentence)
+    .slice(0, 3);
+
+  if (preferredSentences.length > 0) {
+    return normalizeParagraph(preferredSentences.join(" "));
+  }
+
   const cleaned = normalizeParagraph(String(synthesis ?? ""));
-  const usableSentences = splitIntoSentences(cleaned).filter(isUsableSentence).slice(0, 4);
+  const usableSentences = splitIntoSentences(cleaned)
+    .filter((sentence) => !matchesAnyClaim(sentence, suppressedClaims))
+    .filter(isUsableSentence)
+    .slice(0, 4);
 
   if (usableSentences.length >= 2) {
     return normalizeParagraph(usableSentences.join(" "));
@@ -499,11 +652,15 @@ function cleanupSynthesis({ sectionName, synthesis, evidence }) {
   const evidenceSentences = evidence
     .map((item) => stripSourceMarkers(item))
     .map((item) => normalizeParagraph(item))
+    .filter((item) => !matchesAnyClaim(item, suppressedClaims))
     .flatMap((item) => splitIntoSentences(item))
     .filter(isUsableSentence)
     .slice(0, 3);
 
   if (evidenceSentences.length === 0) {
+    if (suppressedClaims.length > 0) {
+      return "Current evidence is too thin to support the stronger claim that verification flagged. Keep this section provisional until better support exists.";
+    }
     return cleaned || "Current synthesis remains too thin and should be reviewed manually before it becomes stable persona canon.";
   }
 
@@ -520,11 +677,15 @@ function cleanupSynthesis({ sectionName, synthesis, evidence }) {
   return normalizeParagraph(evidenceSentences.join(" "));
 }
 
-function buildNextActionsForRefine({ assetKeys, synthesisStrategy, hasSources }) {
+function buildNextActionsForRefine({ assetKeys, synthesisStrategy, hasSources, fromVerification = false }) {
   const actions = [
     `Review the refined sections for ${assetKeys.join(", ")} and keep only claims that deserve long-lived persona status.`,
     "Run validate to recompute maturity after refinement."
   ];
+
+  if (fromVerification) {
+    actions.push("Rerun verify to see whether the targeted weak claims were resolved.");
+  }
 
   if (!hasSources) {
     actions.push("If you need traceability later, rerun extract with --strategy hybrid --resume before treating the draft as canonical.");
@@ -618,4 +779,147 @@ function normalizeValue(value, allowedValues, fallback) {
     .toLowerCase();
 
   return allowedValues.has(normalized) ? normalized : fallback;
+}
+
+async function loadVerificationSelection({ personaDir, assetKeys, targetStatuses }) {
+  const verification = await readJson(path.join(personaDir, "verification", "verification.json"), null);
+  if (!verification) {
+    throw new Error("No verification report found. Run verify before using --from-verification.");
+  }
+
+  const byAsset = new Map();
+  const warnings = [];
+  let matchedSections = 0;
+  let matchedClaims = 0;
+
+  for (const assetKey of assetKeys) {
+    const assetReport = verification.assets?.[assetKey];
+    if (!assetReport) {
+      warnings.push(`No verification data found for ${assetKey}; refine will skip it under --from-verification.`);
+      byAsset.set(assetKey, new Map());
+      continue;
+    }
+
+    const sectionTargets = new Map();
+    for (const section of assetReport.sections ?? []) {
+      const targetClaims = dedupeStrings(
+        (section.claims ?? [])
+          .filter((claim) => targetStatuses.includes(claim.status))
+          .map((claim) => claim.text)
+      );
+      if (targetClaims.length === 0) {
+        continue;
+      }
+
+      const strongClaims = dedupeStrings(
+        (section.claims ?? [])
+          .filter((claim) => ["source_backed", "source_consistent"].includes(claim.status))
+          .map((claim) => claim.text)
+      );
+      const preferredSourceIds = [
+        ...new Set(
+          (section.claims ?? [])
+            .filter((claim) => ["source_backed", "source_consistent"].includes(claim.status))
+            .flatMap((claim) => claim.matchedSourceIds ?? [])
+        )
+      ].slice(0, 3);
+
+      sectionTargets.set(section.name, {
+        targetClaims,
+        strongClaims,
+        preferredSourceIds,
+        statuses: [...new Set((section.claims ?? []).filter((claim) => targetStatuses.includes(claim.status)).map((claim) => claim.status))]
+      });
+      matchedSections += 1;
+      matchedClaims += targetClaims.length;
+    }
+
+    byAsset.set(assetKey, sectionTargets);
+  }
+
+  return {
+    byAsset,
+    warnings,
+    matchedSections,
+    matchedClaims,
+    targetStatuses
+  };
+}
+
+function countTargetClaims(sectionTargets) {
+  if (!sectionTargets) {
+    return 0;
+  }
+
+  let total = 0;
+  for (const target of sectionTargets.values()) {
+    total += target.targetClaims?.length ?? 0;
+  }
+  return total;
+}
+
+function matchesAnyClaim(content, claims = []) {
+  const normalizedContent = normalizeParagraph(content).toLowerCase();
+  if (!normalizedContent || claims.length === 0) {
+    return false;
+  }
+
+  const contentTokens = tokenizeForClaimMatching(normalizedContent);
+  for (const claim of claims) {
+    const claimTokens = tokenizeForClaimMatching(normalizeParagraph(claim).toLowerCase());
+    if (claimTokens.length === 0) {
+      continue;
+    }
+
+    const overlap = scoreTokenOverlap(contentTokens, claimTokens);
+    if (overlap >= 0.45) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function tokenizeForClaimMatching(content) {
+  const normalized = String(content ?? "")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const tokens = normalized.match(/[\p{L}\p{N}]{2,}/gu) ?? [];
+  return [...new Set(tokens)];
+}
+
+function scoreTokenOverlap(leftTokens, rightTokens) {
+  if (leftTokens.length === 0 || rightTokens.length === 0) {
+    return 0;
+  }
+
+  const rightSet = new Set(rightTokens);
+  const shared = leftTokens.filter((token) => rightSet.has(token)).length;
+  if (shared === 0) {
+    return 0;
+  }
+
+  return shared / Math.max(Math.min(leftTokens.length, rightTokens.length), 1);
+}
+
+function dedupeStrings(items) {
+  const seen = new Set();
+  const deduped = [];
+
+  for (const item of items ?? []) {
+    const cleaned = normalizeParagraph(item);
+    if (!cleaned) {
+      continue;
+    }
+    const fingerprint = cleaned.toLowerCase();
+    if (seen.has(fingerprint)) {
+      continue;
+    }
+    seen.add(fingerprint);
+    deduped.push(cleaned);
+  }
+
+  return deduped;
 }

@@ -14,6 +14,7 @@ node ./tools/persona-cli/src/cli.js extract "Yang Zhenning" --subject-type publi
 node ./tools/persona-cli/src/cli.js extract "Yang Zhenning" --strategy hybrid --synthesis llm --provider tavily --llm-model gpt-4.1-mini
 node ./tools/persona-cli/src/cli.js refine yang_zhenning --asset default --synthesis auto
 node ./tools/persona-cli/src/cli.js verify yang_zhenning --asset default --json
+node ./tools/persona-cli/src/cli.js refine yang_zhenning --from-verification --claim-status weakly_supported,unsupported --json
 node ./tools/persona-cli/src/cli.js validate example_name
 node ./tools/persona-cli/src/cli.js compile example_name --mode advisory --task "Help with product strategy"
 node ./tools/persona-cli/src/cli.js doctor example_name --fix
@@ -33,6 +34,7 @@ node ./tools/persona-cli/src/cli.js doctor example_name --fix
 - section-by-section cleanup over the existing draft
 - targeted tightening for the default weak spots: `values_and_tradeoffs` and `logic_patterns`
 - optional LLM cleanup over the current source map
+- optional verification-guided cleanup that only revisits sections carrying weak or unsupported claims
 - manifest-linked validation after the cleanup pass
 
 `verify` performs:
@@ -57,6 +59,13 @@ node ./tools/persona-cli/src/cli.js doctor example_name --fix
 - `auto`: resolves from extraction strategy. `model-first` prefers LLM if configured, `hybrid` prefers LLM if configured, and `search-first` stays heuristic by default.
 
 For `refine`, `auto` prefers `llm` when configured and falls back to `heuristic` otherwise.
+
+## Verification-Guided Refinement
+
+- Run `verify` first to produce `verification/verification.json`.
+- Then run `refine --from-verification` to target only sections that still carry `weakly_supported` or `unsupported` claims.
+- Use `--claim-status` if you want to widen or narrow the filter, for example to include `model_only`.
+- This pass does not rewrite already stable sections, so it is safer than re-running a full refine across every section.
 
 ## Environment
 

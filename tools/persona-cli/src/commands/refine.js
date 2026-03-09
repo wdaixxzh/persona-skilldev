@@ -3,7 +3,8 @@ import { loadManifest, saveManifest } from "../core/manifest.js";
 import {
   refinePersona,
   resolveRefineAssetKeys,
-  resolveRefineSynthesisMode
+  resolveRefineSynthesisMode,
+  resolveTargetClaimStatuses
 } from "../core/refine.js";
 import { validatePersona } from "../core/validation.js";
 import { resolvePersonasRoot, resolveWorkspaceRoot } from "../core/workspace.js";
@@ -48,12 +49,19 @@ export async function runRefine({ args, flags, cwd }) {
   if (assetKeys.length === 0) {
     throw new Error("refine did not receive any valid asset keys.");
   }
+  const verificationFilter = Boolean(flags["from-verification"])
+    ? {
+        enabled: true,
+        targetStatuses: resolveTargetClaimStatuses(flags["claim-status"])
+      }
+    : null;
 
   const refineResult = await refinePersona({
     personaDir,
     manifest,
     assetKeys,
     synthesisStrategy,
+    verificationFilter,
     llmProvider,
     llmConfig
   });
@@ -67,6 +75,9 @@ export async function runRefine({ args, flags, cwd }) {
       `Persona directory: ${personaDir}`,
       `Refined assets: ${assetKeys.join(", ")}`,
       `Refinement mode: ${synthesisStrategy.resolvedMode} (requested ${synthesisStrategy.requestedMode})`,
+      ...(verificationFilter
+        ? [`Verification filter: ${verificationFilter.targetStatuses.join(", ")}`]
+        : []),
       ...(synthesisStrategy.resolvedMode === "llm"
         ? [`LLM provider: ${llmProviderName} (${llmConfig.model})`]
         : []),
@@ -78,6 +89,7 @@ export async function runRefine({ args, flags, cwd }) {
       personaDir,
       assetKeys,
       synthesisStrategy,
+      verificationFilter,
       validation
     }
   };
