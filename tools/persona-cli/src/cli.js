@@ -3,6 +3,7 @@
 import { runCompile } from "./commands/compile.js";
 import { runDoctor } from "./commands/doctor.js";
 import { runExtract } from "./commands/extract.js";
+import { runPromote } from "./commands/promote.js";
 import { runRefine } from "./commands/refine.js";
 import { runValidate } from "./commands/validate.js";
 import { runVerify } from "./commands/verify.js";
@@ -13,6 +14,7 @@ const COMMANDS = {
   refine: runRefine,
   verify: runVerify,
   validate: runValidate,
+  promote: runPromote,
   compile: runCompile,
   doctor: runDoctor
 };
@@ -127,6 +129,7 @@ function printHelp() {
       "  refine <persona> [--asset default|all|values_and_tradeoffs,logic_patterns] [--synthesis auto|heuristic|llm] [--from-verification] [--claim-status weakly_supported,unsupported] [--llm-provider openai-compatible] [--llm-model <model>] [--json]",
       "  verify <persona> [--asset default|all|values_and_tradeoffs,logic_patterns] [--json]",
       "  validate <persona> [--json]",
+      "  promote <persona> [--json]",
       "  compile <persona> --mode <advisory|creative|critic> --task <text> [--force] [--json]",
       "  doctor <persona> [--fix] [--json]",
       ""

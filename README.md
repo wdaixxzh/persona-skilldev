@@ -15,6 +15,7 @@ node ./tools/persona-cli/src/cli.js extract "Yang Zhenning" --strategy hybrid --
 node ./tools/persona-cli/src/cli.js refine yang_zhenning --asset default --synthesis auto
 node ./tools/persona-cli/src/cli.js verify yang_zhenning --asset default --json
 node ./tools/persona-cli/src/cli.js refine yang_zhenning --from-verification --claim-status weakly_supported,unsupported --json
+node ./tools/persona-cli/src/cli.js promote yang_zhenning --json
 node ./tools/persona-cli/src/cli.js validate example_name
 node ./tools/persona-cli/src/cli.js compile example_name --mode advisory --task "Help with product strategy"
 node ./tools/persona-cli/src/cli.js doctor example_name --fix
@@ -44,6 +45,13 @@ node ./tools/persona-cli/src/cli.js doctor example_name --fix
 - `verification.json` and `verification.md` report generation
 - `manifest.verification` updates without rewriting the assets
 
+`promote` performs:
+
+- trust-state evaluation over the current persona
+- explicit promotion from reusable draft to long-lived persona when the gates are met
+- `manifest.promotion` updates plus per-asset promotion metadata
+- clear blocker reporting when the persona is not ready yet
+
 ## Extraction Strategies
 
 - `model-first`: for well-known public figures or fictional characters when stable model/world knowledge is enough for a first draft. This mode scaffolds the persona without external search and records the intended follow-up in `manifest.json`.
@@ -66,6 +74,13 @@ For `refine`, `auto` prefers `llm` when configured and falls back to `heuristic`
 - Then run `refine --from-verification` to target only sections that still carry `weakly_supported` or `unsupported` claims.
 - Use `--claim-status` if you want to widen or narrow the filter, for example to include `model_only`.
 - This pass does not rewrite already stable sections, so it is safer than re-running a full refine across every section.
+
+## Promotion
+
+- Run `promote` after `verify` and any targeted cleanup pass when you want to treat the persona as long-lived reusable material.
+- Promotion requires a stable skeleton, a clean verification report, and at least one refinement pass.
+- A promoted persona can compile without `--force` even if `validate` still regards some supporting assets as draft-like.
+- Promotion is explicit. The CLI will not silently elevate a persona just because a previous step happened to look good.
 
 ## Environment
 

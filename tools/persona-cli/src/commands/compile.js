@@ -23,9 +23,10 @@ export async function runCompile({ args, flags, cwd }) {
   }
 
   const validation = await validatePersona(personaDir, manifest);
-  if (!validation.compilable && !flags.force) {
+  const isPromoted = manifest.promotion?.status === "promoted";
+  if (!validation.compilable && !isPromoted && !flags.force) {
     throw new Error(
-      "Persona is not compilable yet. Run validate, complete the skeleton assets, or pass --force."
+      "Persona is not compilable or promoted yet. Run validate, promote a stable persona, or pass --force."
     );
   }
 
@@ -45,10 +46,16 @@ export async function runCompile({ args, flags, cwd }) {
     summary: compileResult.summary,
     details: [
       `Persona directory: ${personaDir}`,
+      `Promotion status: ${manifest.promotion?.status ?? "not_promoted"}`,
       `Markdown output: ${compileResult.markdownPath}`,
       `JSON output: ${compileResult.jsonPath}`
     ],
-    warnings: validation.warnings,
+    warnings: [
+      ...validation.warnings,
+      ...(isPromoted
+        ? []
+        : ["This prompt was compiled from a non-promoted persona. Treat it as provisional unless you trust the draft state."])
+    ],
     data: {
       personaDir,
       validation,

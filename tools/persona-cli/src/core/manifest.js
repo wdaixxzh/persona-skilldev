@@ -2,7 +2,19 @@ import path from "node:path";
 import { ASSET_DEFINITIONS } from "./assets.js";
 import { readJson, toIsoString, writeJson } from "./utils.js";
 
-const CURRENT_SCHEMA_VERSION = 3;
+const CURRENT_SCHEMA_VERSION = 4;
+
+const DEFAULT_PROMOTION = {
+  status: "not_promoted",
+  promotedAt: null,
+  lastEvaluatedAt: null,
+  promotedAssets: [],
+  verificationStatus: "not_run",
+  validationSummary: null,
+  basis: [],
+  blockedBy: [],
+  summary: "Promotion has not been evaluated yet."
+};
 
 export function createManifest({
   name,
@@ -19,9 +31,11 @@ export function createManifest({
       path: asset.fileName,
       role: asset.role,
       status: "missing",
+      promotionStatus: "not_promoted",
       completeness: 0,
       confidence: 0,
       sourceCount: 0,
+      promotedAt: null,
       updatedAt: timestamp,
       lastValidatedAt: null
     };
@@ -64,6 +78,9 @@ export function createManifest({
       jsonPath: null,
       markdownPath: null
     },
+    promotion: {
+      ...DEFAULT_PROMOTION
+    },
     nextActions:
       strategy?.resolvedMode === "model-first" && synthesisStrategy?.resolvedMode !== "llm"
         ? [
@@ -93,6 +110,17 @@ export async function saveManifest(personaDir, manifest) {
   manifest.schemaVersion = CURRENT_SCHEMA_VERSION;
   manifest.compileHistory = manifest.compileHistory ?? [];
   manifest.refinementHistory = manifest.refinementHistory ?? [];
+  for (const asset of ASSET_DEFINITIONS) {
+    if (!manifest.assets?.[asset.key]) {
+      continue;
+    }
+
+    manifest.assets[asset.key] = {
+      promotionStatus: "not_promoted",
+      promotedAt: null,
+      ...manifest.assets[asset.key]
+    };
+  }
   manifest.verification = manifest.verification ?? {
     overallStatus: "not_run",
     verifiedAssets: [],
@@ -103,6 +131,10 @@ export async function saveManifest(personaDir, manifest) {
     summary: "Verification has not been run yet.",
     jsonPath: null,
     markdownPath: null
+  };
+  manifest.promotion = {
+    ...DEFAULT_PROMOTION,
+    ...(manifest.promotion ?? {})
   };
   manifest.updatedAt = toIsoString();
   await writeJson(path.join(personaDir, "manifest.json"), manifest);

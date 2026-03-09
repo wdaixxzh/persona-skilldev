@@ -69,7 +69,13 @@ node tools/persona-cli/src/cli.js refine <slug> --from-verification --claim-stat
 node tools/persona-cli/src/cli.js validate <slug> --json
 ```
 
-11. If the persona is compilable, either:
+11. If you want to treat the persona as long-lived reusable material rather than a working draft, run:
+
+```powershell
+node tools/persona-cli/src/cli.js promote <slug> --json
+```
+
+12. If the persona is compilable or promoted, either:
    - stop and hand off to `persona-compiler`, or
    - continue directly with:
 
@@ -89,6 +95,7 @@ node tools/persona-cli/src/cli.js compile <slug> --mode advisory --task "<Task>"
 - Use `refine` as the second stage when the draft exists but still feels too literal, too stitched, or too second-hand.
 - Use `verify` to separate source-backed claims from weak or model-only claims before promoting the persona to long-lived use.
 - After `verify`, prefer `refine --from-verification` over a blind full refine so the stable sections stay untouched.
+- Use `promote` only when you want the persona to graduate from a working draft into long-lived reusable canon.
 
 ## Recovery
 

@@ -165,6 +165,8 @@ export async function validatePersona(personaDir, manifest) {
       manifest.assets[assetKey] = {
         ...manifest.assets[assetKey],
         ...state,
+        promotionStatus: manifest.assets[assetKey].promotionStatus ?? "not_promoted",
+        promotedAt: manifest.assets[assetKey].promotedAt ?? null,
         lastValidatedAt: toIsoString(),
         updatedAt: manifest.assets[assetKey].updatedAt ?? toIsoString()
       };
@@ -178,7 +180,8 @@ export async function validatePersona(personaDir, manifest) {
       summary
     };
     manifest.compilerReadiness = readiness;
-    manifest.status = compilable ? "compilable" : "draft";
+    manifest.status =
+      manifest.promotion?.status === "promoted" ? "promoted" : compilable ? "compilable" : "draft";
   }
 
   return {

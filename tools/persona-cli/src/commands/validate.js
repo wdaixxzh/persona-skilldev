@@ -29,6 +29,9 @@ export async function runValidate({ args, flags, cwd }) {
     summary: validation.summary,
     details: [
       ...validation.details,
+      ...(manifest.promotion?.status && manifest.promotion.status !== "not_promoted"
+        ? [`Promotion: ${manifest.promotion.status} (${manifest.promotion.summary})`]
+        : []),
       ...(manifest.verification?.overallStatus && manifest.verification.overallStatus !== "not_run"
         ? [
             `Verification: ${manifest.verification.overallStatus} (${manifest.verification.summary})`
