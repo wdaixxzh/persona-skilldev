@@ -47,11 +47,13 @@ export async function runCompile({ args, flags, cwd }) {
     details: [
       `Persona directory: ${personaDir}`,
       `Promotion status: ${manifest.promotion?.status ?? "not_promoted"}`,
+      `Compilation layers: core=${compileResult.layerSummary.core.join(", ") || "none"}; support=${compileResult.layerSummary.support.join(", ") || "none"}; texture=${compileResult.layerSummary.texture.join(", ") || "none"}`,
       `Markdown output: ${compileResult.markdownPath}`,
       `JSON output: ${compileResult.jsonPath}`
     ],
     warnings: [
       ...validation.warnings,
+      ...(compileResult.warnings ?? []),
       ...(isPromoted
         ? []
         : ["This prompt was compiled from a non-promoted persona. Treat it as provisional unless you trust the draft state."])

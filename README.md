@@ -36,6 +36,7 @@ node ./tools/persona-cli/src/cli.js doctor example_name --fix
 - targeted tightening for the default weak spots: `values_and_tradeoffs` and `logic_patterns`
 - optional LLM cleanup over the current source map
 - optional verification-guided cleanup that only revisits sections carrying weak or unsupported claims
+- built-in asset cleanup that strips web fragments, headings, and stitched quotes before the draft is re-synthesized
 - manifest-linked validation after the cleanup pass
 
 `verify` performs:
@@ -51,6 +52,13 @@ node ./tools/persona-cli/src/cli.js doctor example_name --fix
 - explicit promotion from reusable draft to long-lived persona when the gates are met
 - `manifest.promotion` updates plus per-asset promotion metadata
 - clear blocker reporting when the persona is not ready yet
+
+`compile` now performs:
+
+- trust-aware asset layering into `core`, `support`, and `texture`
+- hard preference for promoted skeleton assets
+- down-weighting of weaker draft material instead of treating every asset equally
+- layer metadata in the JSON output for easier debugging
 
 ## Extraction Strategies
 
@@ -75,12 +83,27 @@ For `refine`, `auto` prefers `llm` when configured and falls back to `heuristic`
 - Use `--claim-status` if you want to widen or narrow the filter, for example to include `model_only`.
 - This pass does not rewrite already stable sections, so it is safer than re-running a full refine across every section.
 
+## Asset Cleanup
+
+- When `biography` or `library` still read like stitched web snippets, run `refine --asset biography,library --synthesis heuristic`.
+- When the whole persona draft is noisy, run `refine --asset all --synthesis heuristic`.
+- The heuristic cleaner removes obvious page junk first, then compresses each section back into shorter persona-style synthesis.
+- Cleanup is conservative by design. If a section becomes too thin after junk removal, it will fall back to a provisional note instead of pretending the section is mature.
+
 ## Promotion
 
 - Run `promote` after `verify` and any targeted cleanup pass when you want to treat the persona as long-lived reusable material.
 - Promotion requires a stable skeleton, a clean verification report, and at least one refinement pass.
 - A promoted persona can compile without `--force` even if `validate` still regards some supporting assets as draft-like.
 - Promotion is explicit. The CLI will not silently elevate a persona just because a previous step happened to look good.
+
+## Compiler 2.0
+
+- `compile` no longer flattens every asset into one long prompt block.
+- Promoted and high-trust assets feed `Core Persona Constraints`.
+- Secondary but useful assets feed `Supporting Interpretation`.
+- Draft-like soft material is compressed into `Texture Guardrails`.
+- The JSON prompt artifact records which assets landed in each layer.
 
 ## Environment
 

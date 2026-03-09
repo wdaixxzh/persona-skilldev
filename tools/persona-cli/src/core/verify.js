@@ -509,7 +509,11 @@ function isUsableClaim(sentence) {
   if (normalized.length < 20 || normalized.length > 320) {
     return false;
   }
-  if (/placeholder|replace this placeholder|current synthesis remains too thin/i.test(normalized)) {
+  if (
+    /placeholder|replace this placeholder|current synthesis remains too thin|current evidence is too thin|keep this section provisional until better support exists/i.test(
+      normalized
+    )
+  ) {
     return false;
   }
   return true;
@@ -570,6 +574,11 @@ function normalizeClaimText(content) {
   return String(content ?? "")
     .replace(/<!--[\s\S]*?-->/g, " ")
     .replace(/TODO/gi, " ")
+    .replace(
+      /Current evidence is too thin to support the stronger claim that verification flagged\. Keep this section provisional until better support exists\./gi,
+      " "
+    )
+    .replace(/Current synthesis remains too thin and should be reviewed manually before it becomes stable persona canon\./gi, " ")
     .replace(/\s+/g, " ")
     .trim();
 }

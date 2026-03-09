@@ -51,31 +51,43 @@ node tools/persona-cli/src/cli.js extract "<Target Name>" --strategy hybrid --re
 node tools/persona-cli/src/cli.js refine <slug> --asset default --synthesis auto --json
 ```
 
-8. Audit support strength before treating the draft as long-lived canon:
+8. If `biography` or `library` still look like stitched source fragments, run a broader cleanup pass:
+
+```powershell
+node tools/persona-cli/src/cli.js refine <slug> --asset biography,library --synthesis heuristic --json
+```
+
+If the whole draft is noisy, use:
+
+```powershell
+node tools/persona-cli/src/cli.js refine <slug> --asset all --synthesis heuristic --json
+```
+
+9. Audit support strength before treating the draft as long-lived canon:
 
 ```powershell
 node tools/persona-cli/src/cli.js verify <slug> --asset default --json
 ```
 
-9. If verification reports `weakly_supported` or `unsupported` claims, run a targeted cleanup pass:
+10. If verification reports `weakly_supported` or `unsupported` claims, run a targeted cleanup pass:
 
 ```powershell
 node tools/persona-cli/src/cli.js refine <slug> --from-verification --claim-status weakly_supported,unsupported --json
 ```
 
-10. Run validation:
+11. Run validation:
 
 ```powershell
 node tools/persona-cli/src/cli.js validate <slug> --json
 ```
 
-11. If you want to treat the persona as long-lived reusable material rather than a working draft, run:
+12. If you want to treat the persona as long-lived reusable material rather than a working draft, run:
 
 ```powershell
 node tools/persona-cli/src/cli.js promote <slug> --json
 ```
 
-12. If the persona is compilable or promoted, either:
+13. If the persona is compilable or promoted, either:
    - stop and hand off to `persona-compiler`, or
    - continue directly with:
 
@@ -93,6 +105,7 @@ node tools/persona-cli/src/cli.js compile <slug> --mode advisory --task "<Task>"
 - For public figures, prefer model-first drafting before paying the cost of search verification.
 - When an LLM draft exists, use `hybrid --resume` to collect evidence without destroying the original draft.
 - Use `refine` as the second stage when the draft exists but still feels too literal, too stitched, or too second-hand.
+- If `biography` or `library` still look like captured webpages, use a heuristic cleanup pass before trusting the draft shape.
 - Use `verify` to separate source-backed claims from weak or model-only claims before promoting the persona to long-lived use.
 - After `verify`, prefer `refine --from-verification` over a blind full refine so the stable sections stay untouched.
 - Use `promote` only when you want the persona to graduate from a working draft into long-lived reusable canon.

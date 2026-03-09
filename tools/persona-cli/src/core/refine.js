@@ -1,6 +1,7 @@
 import path from "node:path";
 import { ASSET_DEFINITIONS } from "./assets.js";
 import { collectDocumentSourceIds, parseAssetDocument, renderAssetDocument } from "./asset-document.js";
+import { cleanCompiledExcerpt, cleanRefineEvidence, cleanRefineSynthesis } from "./cleaner.js";
 import { containsCjk, readJson, readText, trimExcerpt, writeText } from "./utils.js";
 
 export const DEFAULT_REFINE_ASSET_KEYS = ["values_and_tradeoffs", "logic_patterns"];
@@ -543,7 +544,10 @@ function normalizeRefinedSections({ asset, document, rawSections, sourceMap, sec
       continue;
     }
     const payload = rawSections?.[sectionName] ?? {};
-    const synthesis = normalizeParagraph(payload.synthesis) || cleanupSynthesis({
+    const cleanedPayloadSynthesis = cleanCompiledExcerpt(normalizeParagraph(payload.synthesis), {
+      maxLength: containsCjk(payload.synthesis) ? 220 : 420
+    });
+    const synthesis = cleanedPayloadSynthesis || cleanupSynthesis({
       sectionName,
       synthesis: previous.synthesis,
       evidence: previous.evidence,
@@ -578,9 +582,7 @@ function normalizeRefinedSections({ asset, document, rawSections, sourceMap, sec
 }
 
 function chooseEvidence({ evidence, sourceIds, sourceMap, suppressedClaims = [] }) {
-  const kept = [];
-  const seen = new Set();
-
+  const filteredEvidence = [];
   for (const item of evidence ?? []) {
     if (matchesAnyClaim(item, suppressedClaims)) {
       continue;
@@ -589,33 +591,15 @@ function chooseEvidence({ evidence, sourceIds, sourceMap, suppressedClaims = [] 
     if (sourceId && sourceIds.length > 0 && !sourceIds.includes(sourceId)) {
       continue;
     }
-
-    const cleaned = String(item).trim();
-    if (!cleaned) {
-      continue;
-    }
-    const fingerprint = cleaned.toLowerCase();
-    if (seen.has(fingerprint)) {
-      continue;
-    }
-    seen.add(fingerprint);
-    kept.push(cleaned);
+    filteredEvidence.push(item);
   }
 
-  for (const sourceId of sourceIds) {
-    const source = sourceMap.get(sourceId);
-    if (!source) {
-      continue;
-    }
-    const fallback = `${source.title} [${source.id}]`;
-    if (seen.has(fallback.toLowerCase())) {
-      continue;
-    }
-    seen.add(fallback.toLowerCase());
-    kept.push(fallback);
-  }
-
-  return kept.slice(0, 4);
+  return cleanRefineEvidence({
+    evidence: filteredEvidence,
+    sourceIds,
+    sourceMap,
+    maxItems: 3
+  });
 }
 
 function cleanupSynthesis({
@@ -625,56 +609,13 @@ function cleanupSynthesis({
   preferredClaims = [],
   suppressedClaims = []
 }) {
-  const preferredSentences = preferredClaims
-    .map((item) => normalizeParagraph(item))
-    .filter((item) => item && !matchesAnyClaim(item, suppressedClaims))
-    .flatMap((item) => splitIntoSentences(item))
-    .filter(isUsableSentence)
-    .slice(0, 3);
-
-  if (preferredSentences.length > 0) {
-    return normalizeParagraph(preferredSentences.join(" "));
-  }
-
-  const cleaned = normalizeParagraph(String(synthesis ?? ""));
-  const usableSentences = splitIntoSentences(cleaned)
-    .filter((sentence) => !matchesAnyClaim(sentence, suppressedClaims))
-    .filter(isUsableSentence)
-    .slice(0, 4);
-
-  if (usableSentences.length >= 2) {
-    return normalizeParagraph(usableSentences.join(" "));
-  }
-  if (usableSentences.length >= 1 && cleaned.length >= 80) {
-    return normalizeParagraph(usableSentences.join(" "));
-  }
-
-  const evidenceSentences = evidence
-    .map((item) => stripSourceMarkers(item))
-    .map((item) => normalizeParagraph(item))
-    .filter((item) => !matchesAnyClaim(item, suppressedClaims))
-    .flatMap((item) => splitIntoSentences(item))
-    .filter(isUsableSentence)
-    .slice(0, 3);
-
-  if (evidenceSentences.length === 0) {
-    if (suppressedClaims.length > 0) {
-      return "Current evidence is too thin to support the stronger claim that verification flagged. Keep this section provisional until better support exists.";
-    }
-    return cleaned || "Current synthesis remains too thin and should be reviewed manually before it becomes stable persona canon.";
-  }
-
-  const useChinese = containsCjk(`${cleaned} ${evidenceSentences.join(" ")}`);
-  const lead = useChinese ? GENERIC_SECTION_LEADS_ZH[sectionName] : GENERIC_SECTION_LEADS[sectionName];
-  if (lead) {
-    return normalizeParagraph(
-      useChinese
-        ? `${lead}${evidenceSentences.join(" ")}`
-        : `${lead} ${lowercaseFirst(evidenceSentences[0])} ${evidenceSentences.slice(1).join(" ")}`
-    );
-  }
-
-  return normalizeParagraph(evidenceSentences.join(" "));
+  return cleanRefineSynthesis({
+    sectionName,
+    synthesis,
+    evidence,
+    preferredClaims,
+    suppressedClaims
+  });
 }
 
 function buildNextActionsForRefine({ assetKeys, synthesisStrategy, hasSources, fromVerification = false }) {

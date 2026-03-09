@@ -22,37 +22,43 @@ node tools/persona-cli/src/cli.js validate <slug> --json
 node tools/persona-cli/src/cli.js refine <slug> --asset default --synthesis auto --json
 ```
 
-4. If you want to know which claims are source-backed before compiling, run:
+4. If `biography` or `library` still read like stitched source snippets, run a broader cleanup pass before compiling:
+
+```powershell
+node tools/persona-cli/src/cli.js refine <slug> --asset biography,library --synthesis heuristic --json
+```
+
+5. If you want to know which claims are source-backed before compiling, run:
 
 ```powershell
 node tools/persona-cli/src/cli.js verify <slug> --asset default --json
 ```
 
-5. If verification shows weak or unsupported claims in the key assets, tighten only those sections:
+6. If verification shows weak or unsupported claims in the key assets, tighten only those sections:
 
 ```powershell
 node tools/persona-cli/src/cli.js refine <slug> --from-verification --claim-status weakly_supported,unsupported --json
 ```
 
-6. If the persona has passed verification and you want to trust it as a long-lived preset, run:
+7. If the persona has passed verification and you want to trust it as a long-lived preset, run:
 
 ```powershell
 node tools/persona-cli/src/cli.js promote <slug> --json
 ```
 
-7. Choose the task mode:
+8. Choose the task mode:
    - `advisory` for advice and problem solving
    - `creative` for creation and generative writing
    - `critic` for review, critique, and debate
 
-8. Compile the prompt:
+9. Compile the prompt:
 
 ```powershell
 node tools/persona-cli/src/cli.js compile <slug> --mode <mode> --task "<Task>" --json
 ```
 
-9. Review the generated files in `personas/<slug>/prompts/`.
-10. If the persona assets are still marked `draft`, prefer a quick human refinement pass before using the prompt as a long-lived preset.
+10. Review the generated files in `personas/<slug>/prompts/`.
+11. If the persona assets are still marked `draft`, prefer a quick human refinement pass before using the prompt as a long-lived preset.
 
 ## Principles
 
@@ -61,9 +67,11 @@ node tools/persona-cli/src/cli.js compile <slug> --mode <mode> --task "<Task>" -
 - Use `sensory_bias.md` and `logic_patterns.md` as texture, not as a substitute for judgment.
 - Prefer traceable prompt generation over ad hoc prompt writing.
 - If `values_and_tradeoffs` or `logic_patterns` still read like stitched source snippets, prefer `refine` before treating the prompt as reusable canon.
+- If `biography` or `library` still read like captured page fragments, run heuristic cleanup before compiling so the compiler does not inherit web noise.
 - If verification reports weak or model-only claims, treat the compiled prompt as provisional rather than canonical.
 - If verification points to a few bad claims instead of a bad whole asset, prefer `refine --from-verification` so you do not destabilize the rest of the persona.
 - Promotion is the formal trust upgrade. A promoted persona may still contain some draft-like support assets, but its hard skeleton and verification state are considered strong enough for long-lived reuse.
+- Compiler 2.0 treats assets by trust layer: promoted constraints enter `core`, secondary assets enter `support`, and softer draft material only survives as `texture`.
 
 ## Recovery
 
