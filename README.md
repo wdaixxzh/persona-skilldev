@@ -13,6 +13,7 @@ node ./tools/persona-cli/src/cli.js extract "Yang Zhenning" --strategy hybrid --
 node ./tools/persona-cli/src/cli.js extract "Yang Zhenning" --subject-type public-figure --strategy model-first --synthesis llm --llm-model gpt-4.1-mini
 node ./tools/persona-cli/src/cli.js extract "Yang Zhenning" --strategy hybrid --synthesis llm --provider tavily --llm-model gpt-4.1-mini
 node ./tools/persona-cli/src/cli.js refine yang_zhenning --asset default --synthesis auto
+node ./tools/persona-cli/src/cli.js verify yang_zhenning --asset default --json
 node ./tools/persona-cli/src/cli.js validate example_name
 node ./tools/persona-cli/src/cli.js compile example_name --mode advisory --task "Help with product strategy"
 node ./tools/persona-cli/src/cli.js doctor example_name --fix
@@ -33,6 +34,13 @@ node ./tools/persona-cli/src/cli.js doctor example_name --fix
 - targeted tightening for the default weak spots: `values_and_tradeoffs` and `logic_patterns`
 - optional LLM cleanup over the current source map
 - manifest-linked validation after the cleanup pass
+
+`verify` performs:
+
+- read-only auditing over the current draft
+- claim-level support classification inside each section
+- `verification.json` and `verification.md` report generation
+- `manifest.verification` updates without rewriting the assets
 
 ## Extraction Strategies
 

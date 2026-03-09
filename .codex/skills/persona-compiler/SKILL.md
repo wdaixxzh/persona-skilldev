@@ -22,19 +22,25 @@ node tools/persona-cli/src/cli.js validate <slug> --json
 node tools/persona-cli/src/cli.js refine <slug> --asset default --synthesis auto --json
 ```
 
-4. Choose the task mode:
+4. If you want to know which claims are source-backed before compiling, run:
+
+```powershell
+node tools/persona-cli/src/cli.js verify <slug> --asset default --json
+```
+
+5. Choose the task mode:
    - `advisory` for advice and problem solving
    - `creative` for creation and generative writing
    - `critic` for review, critique, and debate
 
-5. Compile the prompt:
+6. Compile the prompt:
 
 ```powershell
 node tools/persona-cli/src/cli.js compile <slug> --mode <mode> --task "<Task>" --json
 ```
 
-6. Review the generated files in `personas/<slug>/prompts/`.
-7. If the persona assets are still marked `draft`, prefer a quick human refinement pass before using the prompt as a long-lived preset.
+7. Review the generated files in `personas/<slug>/prompts/`.
+8. If the persona assets are still marked `draft`, prefer a quick human refinement pass before using the prompt as a long-lived preset.
 
 ## Principles
 
@@ -43,6 +49,7 @@ node tools/persona-cli/src/cli.js compile <slug> --mode <mode> --task "<Task>" -
 - Use `sensory_bias.md` and `logic_patterns.md` as texture, not as a substitute for judgment.
 - Prefer traceable prompt generation over ad hoc prompt writing.
 - If `values_and_tradeoffs` or `logic_patterns` still read like stitched source snippets, prefer `refine` before treating the prompt as reusable canon.
+- If verification reports weak or model-only claims, treat the compiled prompt as provisional rather than canonical.
 
 ## Recovery
 

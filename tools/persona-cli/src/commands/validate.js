@@ -27,7 +27,14 @@ export async function runValidate({ args, flags, cwd }) {
   return {
     ok: validation.ok,
     summary: validation.summary,
-    details: validation.details,
+    details: [
+      ...validation.details,
+      ...(manifest.verification?.overallStatus && manifest.verification.overallStatus !== "not_run"
+        ? [
+            `Verification: ${manifest.verification.overallStatus} (${manifest.verification.summary})`
+          ]
+        : [])
+    ],
     warnings: validation.warnings,
     data: {
       personaDir,

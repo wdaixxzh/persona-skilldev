@@ -53,6 +53,17 @@ export function createManifest({
     sources: [],
     compileHistory: [],
     refinementHistory: [],
+    verification: {
+      overallStatus: "not_run",
+      verifiedAssets: [],
+      weakClaims: 0,
+      unsupportedClaims: 0,
+      modelOnlyClaims: 0,
+      lastVerifiedAt: null,
+      summary: "Verification has not been run yet.",
+      jsonPath: null,
+      markdownPath: null
+    },
     nextActions:
       strategy?.resolvedMode === "model-first" && synthesisStrategy?.resolvedMode !== "llm"
         ? [
@@ -82,6 +93,17 @@ export async function saveManifest(personaDir, manifest) {
   manifest.schemaVersion = CURRENT_SCHEMA_VERSION;
   manifest.compileHistory = manifest.compileHistory ?? [];
   manifest.refinementHistory = manifest.refinementHistory ?? [];
+  manifest.verification = manifest.verification ?? {
+    overallStatus: "not_run",
+    verifiedAssets: [],
+    weakClaims: 0,
+    unsupportedClaims: 0,
+    modelOnlyClaims: 0,
+    lastVerifiedAt: null,
+    summary: "Verification has not been run yet.",
+    jsonPath: null,
+    markdownPath: null
+  };
   manifest.updatedAt = toIsoString();
   await writeJson(path.join(personaDir, "manifest.json"), manifest);
 }

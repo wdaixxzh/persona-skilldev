@@ -51,13 +51,19 @@ node tools/persona-cli/src/cli.js extract "<Target Name>" --strategy hybrid --re
 node tools/persona-cli/src/cli.js refine <slug> --asset default --synthesis auto --json
 ```
 
-8. Run validation:
+8. Audit support strength before treating the draft as long-lived canon:
+
+```powershell
+node tools/persona-cli/src/cli.js verify <slug> --asset default --json
+```
+
+9. Run validation:
 
 ```powershell
 node tools/persona-cli/src/cli.js validate <slug> --json
 ```
 
-9. If the persona is compilable, either:
+10. If the persona is compilable, either:
    - stop and hand off to `persona-compiler`, or
    - continue directly with:
 
@@ -75,6 +81,7 @@ node tools/persona-cli/src/cli.js compile <slug> --mode advisory --task "<Task>"
 - For public figures, prefer model-first drafting before paying the cost of search verification.
 - When an LLM draft exists, use `hybrid --resume` to collect evidence without destroying the original draft.
 - Use `refine` as the second stage when the draft exists but still feels too literal, too stitched, or too second-hand.
+- Use `verify` to separate source-backed claims from weak or model-only claims before promoting the persona to long-lived use.
 
 ## Recovery
 
