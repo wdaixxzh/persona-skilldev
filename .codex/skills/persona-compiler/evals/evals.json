@@ -1,0 +1,23 @@
+{
+  "skill_name": "persona-compiler",
+  "evals": [
+    {
+      "id": "critic-prompt-from-existing-persona",
+      "prompt": "我已经有杨振宁的 persona 了，帮我编成一个 critic prompt，用来批评过度包装但理论空心的科研叙事。",
+      "expected_output": "The skill should trigger as compilation work, validate the persona state, choose critic mode, and compile a trust-aware prompt rather than re-extracting the persona.",
+      "files": []
+    },
+    {
+      "id": "advisory-system-prompt",
+      "prompt": "把这个 persona 编成一个 advisory system prompt，任务是给创业者做长期判断建议。",
+      "expected_output": "The skill should trigger, keep core constraints stable, choose advisory mode, and generate a task-specific prompt from the existing persona assets.",
+      "files": []
+    },
+    {
+      "id": "compile-after-verification-check",
+      "prompt": "先帮我看看这个 persona 哪些 claim 还弱，再决定能不能编成长期复用的 prompt。",
+      "expected_output": "The skill should trigger and route through validate or verify before compilation, treating the prompt as provisional unless the verification and promotion state are strong enough.",
+      "files": []
+    }
+  ]
+}

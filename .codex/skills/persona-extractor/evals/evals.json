@@ -1,0 +1,23 @@
+{
+  "skill_name": "persona-extractor",
+  "evals": [
+    {
+      "id": "public-figure-from-name",
+      "prompt": "帮我从零给杨振宁做一套 persona 资产，后面我要拿它来编 prompt。",
+      "expected_output": "The skill should trigger, choose persona extraction rather than direct prompt writing, and drive the workflow from extract through draft review, validation, and promotion readiness.",
+      "files": []
+    },
+    {
+      "id": "model-first-then-verify",
+      "prompt": "先给 Ada Lovelace 起一个 model-first 的 persona 草稿，后面再补搜索验证，但先不要覆盖已有文件。",
+      "expected_output": "The skill should trigger and prefer model-first extraction, then preserve the draft and recommend or run hybrid resume verification rather than rebuilding from scratch.",
+      "files": []
+    },
+    {
+      "id": "dirty-draft-recovery",
+      "prompt": "这个 persona 草稿已经很脏了，biography 和 library 像网页拼接，帮我继续补证据并清理，但先别急着编 prompt。",
+      "expected_output": "The skill should trigger as extraction-stage recovery work, use refine and verify oriented cleanup, and avoid switching prematurely into persona compilation.",
+      "files": []
+    }
+  ]
+}

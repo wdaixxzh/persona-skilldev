@@ -1,11 +1,13 @@
 ---
 name: persona-compiler
-description: Compile an existing persona into a task-specific prompt while preserving hard skeleton constraints and adding soft tissue for texture.
+description: Compile an existing persona into a task-specific prompt. Use this skill when the user wants to turn a persona, persona assets, or a promoted draft into an advisory, creative, critic, or system prompt for a concrete task, especially when they already have extracted assets and want trust-aware prompt compilation instead of rebuilding the persona.
 ---
 
 # Persona Compiler
 
 Use this skill when the user already has a persona and wants a prompt for a specific task.
+
+Regression prompts for this skill live in `evals/evals.json`.
 
 ## Workflow
 

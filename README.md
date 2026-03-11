@@ -105,6 +105,14 @@ For `refine`, `auto` prefers `llm` when configured and falls back to `heuristic`
 - Draft-like soft material is compressed into `Texture Guardrails`.
 - The JSON prompt artifact records which assets landed in each layer.
 
+## Skill Evals
+
+- The skill wrappers now include lightweight regression prompts in:
+  - `.codex/skills/persona-extractor/evals/evals.json`
+  - `.codex/skills/persona-compiler/evals/evals.json`
+- Use them as manual with-skill vs baseline checks when you change skill descriptions, trigger wording, or workflow guidance.
+- The first goal is not full automation. The first goal is to keep trigger behavior and routing stable while the skills evolve.
+
 ## Environment
 
 Copy `.env.example` to `.env` or export:

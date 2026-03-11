@@ -1,11 +1,13 @@
 ---
 name: persona-extractor
-description: Create a persona from scratch by scaffolding assets, collecting research leads, validating maturity, and preparing it for compilation.
+description: Create or continue a persona build from scratch. Use this skill when the user wants to extract, mine, research, scaffold, refine, verify, or promote a persona from just a name, a public figure, or a rough draft into structured persona assets such as biography, library, sensory_bias, logic_patterns, and values_and_tradeoffs before prompt compilation.
 ---
 
 # Persona Extractor
 
 Use this skill when the user wants to create a new persona from zero.
+
+Regression prompts for this skill live in `evals/evals.json`.
 
 ## Workflow
 
