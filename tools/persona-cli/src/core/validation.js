@@ -12,18 +12,24 @@ const THRESHOLDS = {
 
 const SEMANTIC_ANCHORS = {
   biography:
-    /born|childhood|family|mother|father|early|moved|mentor|war|formation|interpreted|生平|成长|早年|家庭|父亲|母亲|求学|战乱|转折/gi,
+    /born|childhood|family|mother|father|early|moved|mentor|war|formation|interpreted|生平|成长|早年|家庭|母亲|父亲|求学|战乱|转折/gi,
   library:
-    /mentor|book|books|influence|theory|model|framework|symmetry|read|reading|思想|导师|读书|理论|模型|方法|影响|学术/gi,
+    /mentor|book|books|influence|theory|model|framework|symmetry|read|reading|思想|导师|著作|理论|模型|方法|影响|学术/gi,
   sensory_bias:
-    /habit|liked|loved|hated|noticed|comfort|calm|disgust|attention|texture|习惯|喜好|厌恶|回忆|细节|性格|注意/gi,
+    /habit|liked|loved|hated|noticed|comfort|calm|disgust|attention|texture|习惯|偏好|厌恶|回忆|细节|性格|注意/gi,
   logic_patterns:
-    /method|habit|explained|argued|asked|question|plan|style|speech|lecture|read|writing|方法|习惯|解释|论证|表达|风格|讲课|演讲/gi,
+    /method|habit|explained|argued|asked|question|plan|style|speech|lecture|read|writing|方法|习惯|解释|论证|表达|风格|讲座|演讲|访谈/gi,
   values_and_tradeoffs:
-    /principle|truth|belief|discipline|integrity|independent thinking|should|must|prefer|rather than|judgment|taste|direction|courage|原则|真理|信念|独立思考|学术态度|判断|取舍|选择|坚持|不应|应该|方向|品味/gi
+    /principle|truth|belief|discipline|integrity|independent thinking|should|must|prefer|rather than|judgment|taste|direction|courage|原则|真理|信念|纪律|独立思考|判断|取舍|选择|坚持|不应|应该|方向|品味/gi
 };
 
-const NOISE_PATTERNS = /wikiquote has quotations related|wikimedia commons has media related|external links|touching china annual person/i;
+const NOISE_PATTERNS =
+  /wikiquote has quotations related|wikimedia commons has media related|external links|touching china annual person|相关阅读|相关文章|责任编辑/i;
+
+const PROVISIONAL_PATTERNS = [
+  /No clear source-backed signal surfaced yet\./g,
+  /current research does not yet provide a reliable first-pass claim/gi
+];
 
 export async function validatePersona(personaDir, manifest) {
   const warnings = [];
@@ -60,9 +66,10 @@ export async function validatePersona(personaDir, manifest) {
       .join("\n")
       .trim();
     const todoCount = (content.match(/TODO|placeholder/gi) || []).length;
-    const unsupportedSectionCount =
-      (content.match(/No clear source-backed signal surfaced yet\./g) || []).length +
-      (content.match(/current research does not yet provide a reliable first-pass claim/gi) || []).length;
+    const unsupportedSectionCount = PROVISIONAL_PATTERNS.reduce(
+      (total, pattern) => total + ((content.match(pattern) || []).length),
+      0
+    );
     const signalLength = contentWithoutComments.length;
     const threshold = THRESHOLDS[asset.key] ?? 250;
     let completeness = Math.min(1, signalLength / threshold);

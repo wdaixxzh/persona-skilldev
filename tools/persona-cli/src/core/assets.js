@@ -113,9 +113,7 @@ export function renderAssetTemplate(asset, personaName, researchLeads = [], opti
     );
   }
 
-  lines.push(
-    ""
-  );
+  lines.push("");
 
   for (const section of asset.sections) {
     lines.push(`## ${section}`);
@@ -154,15 +152,15 @@ export function buildAssetQuery(personaName, assetKey) {
   if (isCjkName) {
     switch (assetKey) {
       case "biography":
-        return `${quotedName} 生平 成长 早年 转折 经历 传记 回忆`;
+        return `${quotedName} \u751f\u5e73 \u6210\u957f \u65e9\u5e74 \u8f6c\u6298 \u7ecf\u5386 \u4f20\u8bb0 \u56de\u5fc6`;
       case "library":
-        return `${quotedName} 思想 影响 读书 导师 学术观点 方法 对称 理论`;
+        return `${quotedName} \u601d\u60f3 \u5f71\u54cd \u9605\u8bfb \u5bfc\u5e08 \u5b66\u672f\u89c2\u70b9 \u65b9\u6cd5 \u7406\u8bba \u8457\u4f5c`;
       case "sensory_bias":
-        return `${quotedName} 性格 喜好 厌恶 习惯 回忆 细节 日常`;
+        return `${quotedName} \u6027\u683c \u504f\u597d \u538c\u6076 \u4e60\u60ef \u56de\u5fc6 \u7ec6\u8282 \u65e5\u5e38`;
       case "logic_patterns":
-        return `${quotedName} 演讲 讲课 风格 表达 论证 访谈 语录 方法`;
+        return `${quotedName} \u6f14\u8bb2 \u8868\u8fbe \u98ce\u683c \u8bba\u8bc1 \u8bbf\u8c08 \u8bed\u5f55 \u65b9\u6cd5`;
       case "values_and_tradeoffs":
-        return `${quotedName} 价值观 原则 取舍 信念 选择 访谈 独立思考 真理 学术态度 品味 研究方向`;
+        return `${quotedName} \u4ef7\u503c\u89c2 \u539f\u5219 \u53d6\u820d \u4fe1\u5ff5 \u9009\u62e9 \u8bbf\u8c08 \u72ec\u7acb\u601d\u8003 \u771f\u7406 \u5b66\u672f\u6001\u5ea6 \u54c1\u5473 \u7814\u7a76\u65b9\u5411`;
       default:
         return `${quotedName} ${assetKey}`;
     }
@@ -185,5 +183,7 @@ export function buildAssetQuery(personaName, assetKey) {
 }
 
 export function buildAssetQueries(personaName, aliases = [], assetKey) {
-  return [...new Set([buildAssetQuery(personaName, assetKey), ...aliases.map((alias) => buildAssetQuery(alias, assetKey))])];
+  return [
+    ...new Set([buildAssetQuery(personaName, assetKey), ...aliases.map((alias) => buildAssetQuery(alias, assetKey))])
+  ];
 }

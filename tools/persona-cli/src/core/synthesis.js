@@ -1,284 +1,138 @@
 import { renderAssetTemplate } from "./assets.js";
-import { containsCjk } from "./utils.js";
+import { containsCjk, trimExcerpt } from "./utils.js";
 
-const SECTION_KEYWORDS = {
+const PROVISIONAL_SENTENCE =
+  "Current research does not yet provide a reliable first-pass claim for this section.";
+
+const HIGH_RISK_ASSETS = new Set(["logic_patterns", "values_and_tradeoffs"]);
+
+const ASSET_SIGNAL_RULES = {
+  biography:
+    /born|childhood|family|mother|father|early|war|mentor|moved|returned|formed|生平|成长|早年|家庭|母亲|父亲|战乱|导师|转折|回国/u,
+  library:
+    /mentor|teacher|book|books|read|reading|theory|model|framework|symmetry|influence|导师|老师|著作|阅读|理论|模型|框架|对称|影响/u,
+  sensory_bias:
+    /habit|noticed|detail|comfort|calm|disgust|preference|restless|texture|habitual|习惯|细节|偏好|厌恶|慰藉|安静|焦灼|注意/u,
+  logic_patterns:
+    /interview|speech|lecture|conversation|style|method|judgment|taste|argued|explained|asked|wrote|访谈|演讲|讲座|对话|风格|方法|判断|品味|论证|解释|提问/u,
+  values_and_tradeoffs:
+    /believed|insisted|emphasized|preferred|rather than|should|must|principle|discipline|truth|integrity|independent thinking|taste|direction|认为|强调|坚持|宁可|而不是|应该|不应|原则|纪律|真理|品味|方向|独立思考/u
+};
+
+const SECTION_PROFILES = {
   biography: {
-    "Formation Arc": ["born", "child", "childhood", "family", "raised", "early", "mother", "father"],
-    "Turning Points": ["met", "introduced", "published", "translated", "became", "mentor", "notes"],
-    "Recurring Wounds And Sources Of Pride": [
-      "fear",
-      "illness",
-      "pride",
-      "legacy",
-      "fascinated",
-      "renowned",
-      "programmer",
-      "debt",
-      "scandal"
-    ],
-    "Enduring Interpretation Of Experience": [
-      "believed",
-      "described",
-      "imagined",
-      "wrote",
-      "predicted",
-      "thought",
-      "science",
-      "patterns"
-    ]
+    "Formation Arc": {
+      cues: ["born", "childhood", "family", "mother", "father", "early", "成长", "早年", "家庭", "母亲", "父亲"],
+      required: /born|childhood|grew up|raised|mother|father|family|early|young|birth|生于|早年|成长|家庭|母亲|父亲/u,
+      avoid: /father of three children|married|wife|husband|honorary doctorate|award/i,
+      lead: "Sources repeatedly frame the persona's formation around"
+    },
+    "Turning Points": {
+      cues: ["mentor", "moved", "war", "returned", "studied", "published", "导师", "求学", "回国", "转折"],
+      required: /mentor|war|returned|studied|moved|published|joined|left|求学|战乱|回国|转向|导师|发表/u,
+      avoid: /honorary doctorate|award|recognized by|nobel prize committee/i,
+      lead: "The clearest turning points cluster around"
+    },
+    "Recurring Wounds And Sources Of Pride": {
+      cues: ["pressure", "illness", "loss", "legacy", "recognition", "strain", "压力", "疾病", "失去", "荣誉", "坚持"],
+      required: /pressure|illness|loss|legacy|recognition|strain|maligned|pride|压力|疾病|失去|荣誉|坚持|受挫/u,
+      lead: "The emotional pattern repeatedly returns to"
+    },
+    "Enduring Interpretation Of Experience": {
+      cues: ["believed", "described", "thought", "interpreted", "认为", "理解", "解释", "看待"],
+      required: /believed|described|thought|interpreted|saw|wrote|认为|理解|解释|看待|写道/u,
+      lead: "Across these experiences, the durable interpretation appears to be that"
+    }
   },
   library: {
-    "Core Influences": ["mentor", "influenced", "friend", "teacher", "somerville", "babbage", "books"],
-    "Mental Models": [
-      "mathematics",
-      "science",
-      "logic",
-      "machine",
-      "patterns",
-      "analytical",
-      "reason",
-      "symbolic"
-    ],
-    "Recurring References": ["wrote", "said", "called", "described", "poetical", "letters", "notes"],
-    "Ideas Rejected Or Distrusted": [
-      "fear",
-      "control",
-      "erratic",
-      "haphazard",
-      "not",
-      "rather than"
-    ]
+    "Core Influences": {
+      cues: ["mentor", "teacher", "letters", "book", "books", "导师", "老师", "著作", "书", "书信"],
+      required: /mentor|teacher|book|books|letters|influence|导师|老师|著作|阅读|书信|影响/u,
+      lead: "The strongest recurring influences come from"
+    },
+    "Mental Models": {
+      cues: ["model", "theory", "method", "symmetry", "logic", "framework", "模型", "理论", "方法", "对称", "框架"],
+      required: /model|theory|method|symmetry|logic|framework|poetical science|模型|理论|方法|对称|框架|诗性科学/u,
+      lead: "The research material points to durable mental models around"
+    },
+    "Recurring References": {
+      cues: ["described", "returned", "wrote", "called", "quote", "写道", "提到", "回到", "反复"],
+      required: /described|returned|wrote|called|quote|letters|writings|写道|提到|回到|反复|书信/u,
+      lead: "The persona repeatedly returns to"
+    },
+    "Ideas Rejected Or Distrusted": {
+      cues: ["rather than", "against", "distrust", "rejected", "instead", "反对", "警惕", "拒绝", "而不是"],
+      required: /rather than|against|distrust|rejected|instead|not|without|反对|警惕|拒绝|而不是|不愿/u,
+      lead: "The clearest negative boundary is against"
+    }
   },
   sensory_bias: {
-    "Attention Bias": ["noticed", "fascinated", "interested", "patterns", "machine", "mathematics"],
-    "Comfort And Sanctuary": ["music", "poetry", "science", "friend", "study", "mentor"],
-    "Disgust And Aversion": ["fear", "erratic", "haphazard", "chaos", "against", "doubt"],
-    "Emotional Texture": ["imagination", "poetical", "fascinated", "ambition", "focus", "discipline", "restless"]
+    "Attention Bias": {
+      cues: ["noticed", "attention", "patterns", "detail", "first", "注意", "细节", "模式", "首先"],
+      lead: "What this persona seems to notice first is"
+    },
+    "Comfort And Sanctuary": {
+      cues: ["comfort", "calm", "music", "study", "friend", "安静", "慰藉", "放松", "阅读"],
+      lead: "The material suggests the persona settles most around"
+    },
+    "Disgust And Aversion": {
+      cues: ["disgust", "haphazard", "chaos", "reject", "厌恶", "混乱", "草率", "轻浮"],
+      lead: "The clearest aversion is toward"
+    },
+    "Emotional Texture": {
+      cues: ["restless", "ambition", "wonder", "discipline", "restraint", "焦灼", "雄心", "克制", "专注"],
+      lead: "The emotional texture feels closest to"
+    }
   },
   logic_patterns: {
-    "Speaking Rhythm": [
-      "wrote",
-      "described",
-      "letters",
-      "notes",
-      "poetical",
-      "patterns",
-      "访谈",
-      "对话",
-      "讲话",
-      "演讲",
-      "回答",
-      "口吻",
-      "语气",
-      "风格"
-    ],
-    "Decision Algorithm": [
-      "plan",
-      "calculate",
-      "method",
-      "logic",
-      "reason",
-      "machine",
-      "program",
-      "方法",
-      "判断",
-      "问题",
-      "方向",
-      "必要",
-      "研究方法",
-      "taste"
-    ],
-    "Persuasion Style": [
-      "argued",
-      "explained",
-      "translated",
-      "annotate",
-      "notes",
-      "described",
-      "解释",
-      "强调",
-      "主张",
-      "反驳",
-      "回答",
-      "说服"
-    ],
-    "Language Fingerprints": [
-      "poetical",
-      "patterns",
-      "science",
-      "engine",
-      "quote",
-      "metaphor",
-      "美",
-      "对称",
-      "风格",
-      "品味",
-      "circle",
-      "traditional"
-    ]
+    "Speaking Rhythm": {
+      cues: ["speech", "lecture", "interview", "style", "speaking", "演讲", "访谈", "表达", "节奏", "风格"],
+      lead: "Direct source language repeatedly stresses"
+    },
+    "Decision Algorithm": {
+      cues: ["method", "judgment", "plan", "evidence", "logic", "taste", "方法", "判断", "证据", "逻辑", "品味"],
+      lead: "Direct source language repeatedly stresses"
+    },
+    "Persuasion Style": {
+      cues: ["argued", "explained", "persuaded", "conversation", "论证", "解释", "说服", "对话"],
+      lead: "Direct source language repeatedly stresses"
+    },
+    "Language Fingerprints": {
+      cues: ["language", "metaphor", "style", "quote", "语言", "比喻", "措辞", "风格"],
+      lead: "Direct source language repeatedly stresses"
+    }
   },
   values_and_tradeoffs: {
-    "Priority Hierarchy": [
-      "truth",
-      "science",
-      "mathematics",
-      "imagination",
-      "discipline",
-      "ambition",
-      "传统",
-      "国家利益",
-      "团体利益",
-      "中庸",
-      "品味",
-      "教育",
-      "独立思考"
-    ],
-    "Conflict Rules": [
-      "but",
-      "despite",
-      "however",
-      "between",
-      "while",
-      "although",
-      "truth",
-      "fame",
-      "保守",
-      "激进",
-      "必要",
-      "方向",
-      "极端",
-      "平衡"
-    ],
-    "Acceptable Costs": [
-      "continued",
-      "despite",
-      "mother",
-      "children",
-      "work",
-      "discipline",
-      "debt",
-      "花精力",
-      "坚持",
-      "长期",
-      "代价",
-      "投入"
-    ],
-    "Defaults Under Uncertainty": [
-      "imagined",
-      "predicted",
-      "believed",
-      "suggested",
-      "could",
-      "might",
-      "通常",
-      "倾向",
-      "判断",
-      "哪类问题",
-      "研究方法",
-      "愿意"
-    ]
+    "Priority Hierarchy": {
+      cues: ["truth", "discipline", "integrity", "independent", "taste", "direction", "真理", "纪律", "独立思考", "品味", "方向"],
+      lead: "Direct source language repeatedly stresses"
+    },
+    "Conflict Rules": {
+      cues: ["rather than", "instead", "under conflict", "choose", "宁可", "而不是", "选择", "冲突"],
+      lead: "Direct source language repeatedly stresses"
+    },
+    "Acceptable Costs": {
+      cues: ["despite", "continued", "cost", "sacrifice", "pressure", "代价", "牺牲", "承受", "仍然"],
+      lead: "Direct source language repeatedly stresses"
+    },
+    "Defaults Under Uncertainty": {
+      cues: ["uncertainty", "suggested", "might", "judgment", "taste", "不确定", "倾向", "判断", "品味"],
+      lead: "Direct source language repeatedly stresses"
+    }
   }
 };
 
-const THEME_DEFINITIONS = {
-  family_fracture: {
-    keywords: ["father left", "left the family", "separation", "custody", "never saw her father", "mother"],
-    claim:
-      "Early formation is repeatedly framed by family rupture and maternal control, which makes discipline feel like a shield rather than a simple preference."
-  },
-  disciplined_upbringing: {
-    keywords: ["tutors", "math and science", "studies", "discipline", "work hard", "mathematics"],
-    claim:
-      "The persona is shaped by deliberate training, suggesting a mind that treats rigor as something cultivated through pressure and repetition."
-  },
-  mentor_bridge: {
-    keywords: ["mentor", "introduced", "friend", "babbage", "somerville", "correspondence"],
-    claim:
-      "Key mentor relationships appear to bridge private curiosity into serious intellectual work, which means the persona often grows through demanding dialogue rather than isolated inspiration."
-  },
-  imaginative_rigor: {
-    keywords: ["imagination", "poetical", "science", "metaphor", "poetry", "patterns"],
-    claim:
-      "A recurring pattern is the refusal to separate rigor from imagination, so analysis is treated as something that should still carry metaphor, pattern, and possibility."
-  },
-  machine_vision: {
-    keywords: ["analytical engine", "difference engine", "machine", "program", "bernoulli", "notes"],
-    claim:
-      "The persona repeatedly interprets machines as symbolic systems rather than mere tools, which points to a habit of seeing structure, abstraction, and future possibility inside technical artifacts."
-  },
-  methodical_inquiry: {
-    keywords: ["plan", "calculate", "method", "analysis", "study", "logic", "reason"],
-    claim:
-      "The working method is not impulsive; it leans toward structured inquiry, explicit steps, and turning fascination into a plan that can be tested."
-  },
-  truth_vs_fame: {
-    keywords: ["truth", "fame", "glory", "ambition", "principle", "honours"],
-    claim:
-      "The value system appears to wrestle with ambition without surrendering to it, so recognition matters but should not outrank truth, seriousness, or intellectual integrity."
-  },
-  persistence_under_constraint: {
-    keywords: ["despite", "children", "household", "illness", "debt", "continued", "work with babbage"],
-    claim:
-      "Sources repeatedly show work continuing under pressure, which suggests a willingness to pay in comfort, stability, or ease if the intellectual project still feels alive."
-  },
-  restless_drive: {
-    keywords: ["insatiable", "restless", "genius", "passion", "fascinated", "ambition"],
-    claim:
-      "The emotional tone carries hunger and restlessness, as if ordinary pace is rarely enough once the persona sees a serious line of inquiry."
-  },
-  symbolic_language: {
-    keywords: ["language", "unseen relations", "patterns", "weaves", "flowers and leaves", "metaphors"],
-    claim:
-      "Language is used to make abstraction tangible, so the persona tends to explain difficult ideas through symbolic images rather than flat technical description."
-  },
-  control_over_chaos: {
-    keywords: ["control", "erratic", "haphazard", "unpredictable", "mechanical ingenuity", "order"],
-    claim:
-      "The persona appears to prefer systems that turn uncertainty into legible structure, which makes haphazardness feel intellectually and emotionally suspect."
-  },
-  social_and_health_costs: {
-    keywords: ["wine", "gambling", "scandals", "health", "pain", "problem", "difficult"],
-    claim:
-      "The life pattern is not cleanly heroic; strain, excess, and social friction remain part of the picture, which adds pressure and volatility around the work."
-  }
-};
-
-const SECTION_THEME_PRIORITIES = {
-  biography: {
-    "Formation Arc": ["family_fracture", "disciplined_upbringing", "mentor_bridge"],
-    "Turning Points": ["mentor_bridge", "machine_vision", "methodical_inquiry"],
-    "Recurring Wounds And Sources Of Pride": [
-      "social_and_health_costs",
-      "persistence_under_constraint",
-      "restless_drive"
-    ],
-    "Enduring Interpretation Of Experience": ["imaginative_rigor", "machine_vision", "symbolic_language"]
-  },
-  library: {
-    "Core Influences": ["mentor_bridge", "disciplined_upbringing", "machine_vision"],
-    "Mental Models": ["imaginative_rigor", "machine_vision", "methodical_inquiry", "control_over_chaos"],
-    "Recurring References": ["symbolic_language", "imaginative_rigor", "mentor_bridge"],
-    "Ideas Rejected Or Distrusted": ["control_over_chaos", "truth_vs_fame", "social_and_health_costs"]
-  },
-  sensory_bias: {
-    "Attention Bias": ["machine_vision", "imaginative_rigor", "control_over_chaos"],
-    "Comfort And Sanctuary": ["mentor_bridge", "imaginative_rigor", "disciplined_upbringing"],
-    "Disgust And Aversion": ["control_over_chaos", "social_and_health_costs", "truth_vs_fame"],
-    "Emotional Texture": ["restless_drive", "imaginative_rigor", "persistence_under_constraint"]
-  },
-  logic_patterns: {
-    "Speaking Rhythm": ["symbolic_language", "imaginative_rigor", "mentor_bridge"],
-    "Decision Algorithm": ["methodical_inquiry", "machine_vision", "control_over_chaos"],
-    "Persuasion Style": ["mentor_bridge", "methodical_inquiry", "truth_vs_fame"],
-    "Language Fingerprints": ["symbolic_language", "imaginative_rigor", "machine_vision"]
-  },
-  values_and_tradeoffs: {
-    "Priority Hierarchy": ["truth_vs_fame", "imaginative_rigor", "disciplined_upbringing"],
-    "Conflict Rules": ["truth_vs_fame", "imaginative_rigor", "control_over_chaos"],
-    "Acceptable Costs": ["persistence_under_constraint", "social_and_health_costs", "disciplined_upbringing"],
-    "Defaults Under Uncertainty": ["imaginative_rigor", "machine_vision", "methodical_inquiry"]
-  }
-};
+const WEAK_SIGNAL_PATTERNS = [
+  /^many of .* letters are stored/i,
+  /^letters shed light on/i,
+  /celebrated role model/i,
+  /first time on bbc/i,
+  /published .* article/i,
+  /who was [a-z]/i,
+  /ai-generated image/i,
+  /print article|email article/i,
+  /相关阅读|相关文章|来源[:：]|责任编辑/u
+];
 
 export function synthesizeAssetDraft({ asset, personaName, aliases = [], results, sourceIdByUrl }) {
   if (!results || results.length === 0) {
@@ -286,7 +140,8 @@ export function synthesizeAssetDraft({ asset, personaName, aliases = [], results
   }
 
   const personaMarkers = buildPersonaMarkers(personaName, aliases);
-  const signals = collectSignals(results, sourceIdByUrl, asset.key, personaName, aliases);
+  const signals = collectSignals({ results, assetKey: asset.key, sourceIdByUrl, personaMarkers });
+
   if (signals.length === 0) {
     return renderAssetTemplate(asset, personaName, results);
   }
@@ -295,21 +150,17 @@ export function synthesizeAssetDraft({ asset, personaName, aliases = [], results
     `# ${asset.title}: ${personaName}`,
     "",
     `> Purpose: ${asset.purpose}`,
-    "> Draft status: Auto-synthesized from research results. Review and refine before treating this persona asset as canonical.",
+    "> Draft status: Auto-synthesized from normalized research results. Review and refine before treating this persona asset as canonical.",
     ""
   ];
   const usedSignals = [];
 
   for (const section of asset.sections) {
-    const sectionSignals = selectSectionSignals({
-      assetKey: asset.key,
-      section,
-      signals,
-      personaMarkers
-    });
+    const sectionSignals = selectSectionSignals({ assetKey: asset.key, section, signals });
+    const synthesis = buildSectionSynthesis({ assetKey: asset.key, section, sectionSignals });
 
     lines.push(`## ${section}`);
-    lines.push(buildSectionSynthesis({ assetKey: asset.key, personaName, section, sectionSignals }));
+    lines.push(synthesis);
     lines.push("");
     lines.push("### Evidence");
     lines.push("");
@@ -320,25 +171,22 @@ export function synthesizeAssetDraft({ asset, personaName, aliases = [], results
       continue;
     }
 
-    usedSignals.push(...sectionSignals);
-    for (const signal of sectionSignals) {
+    for (const signal of sectionSignals.slice(0, 3)) {
+      usedSignals.push(signal);
       lines.push(`- ${signal.text} [${signal.sourceId}]`);
     }
     lines.push("");
   }
 
-  lines.push("## Source Map");
-  lines.push("");
-
-  const usedSourceIds = new Set();
-  for (const signal of usedSignals) {
-    if (usedSourceIds.has(signal.sourceId)) {
-      continue;
-    }
-    usedSourceIds.add(signal.sourceId);
-    lines.push(`- ${signal.sourceId}: ${signal.title}`);
-    lines.push(`  - URL: ${signal.url}`);
+  const uniqueSignals = dedupeBySourceId(usedSignals);
+  if (uniqueSignals.length > 0) {
+    lines.push("## Source Map");
     lines.push("");
+    for (const signal of uniqueSignals) {
+      lines.push(`- ${signal.sourceId}: ${signal.title}`);
+      lines.push(`  - URL: ${signal.url}`);
+      lines.push("");
+    }
   }
 
   return `${lines.join("\n").trim()}\n`;
@@ -381,20 +229,17 @@ export function extractPromptReadyAsset(content) {
   return kept.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-function collectSignals(results, sourceIdByUrl, assetKey, personaName, aliases) {
+function collectSignals({ results, assetKey, sourceIdByUrl, personaMarkers }) {
   const seen = new Set();
   const signals = [];
-  const personaMarkers = buildPersonaMarkers(personaName, aliases);
 
   for (const result of results) {
     const sourceId = sourceIdByUrl.get(result.canonicalUrl ?? result.url) ?? "S?";
-    const candidateTexts = collectCandidateTexts(result, assetKey, personaMarkers);
+    const candidates = collectCandidateTexts({ result, assetKey, personaMarkers });
 
-    for (const candidate of candidateTexts) {
-      const candidateSentences = splitIntoSentences(candidate.text);
-
-      for (const sentence of candidateSentences) {
-        const cleaned = cleanSignal(sentence, assetKey, personaMarkers);
+    for (const candidate of candidates) {
+      for (const sentence of splitIntoSentences(candidate.text)) {
+        const cleaned = cleanSignal({ sentence, assetKey, personaMarkers });
         if (!cleaned) {
           continue;
         }
@@ -403,16 +248,18 @@ function collectSignals(results, sourceIdByUrl, assetKey, personaName, aliases) 
         if (seen.has(fingerprint)) {
           continue;
         }
-
         seen.add(fingerprint);
+
         signals.push({
           text: cleaned,
           sourceId,
           title: result.title,
           url: result.url,
-          summary: result.summary ?? "",
+          sourceTier: result.sourceTier ?? "medium",
           sourceKind: candidate.sourceKind,
-          sourceBoost: candidate.sourceBoost
+          languageHint: result.languageHint ?? (containsCjk(cleaned) ? "cjk" : "latin"),
+          personaMentioned:
+            result.personaMentioned ?? referencesPersona(`${result.title} ${cleaned}`, personaMarkers)
         });
       }
     }
@@ -421,100 +268,62 @@ function collectSignals(results, sourceIdByUrl, assetKey, personaName, aliases) 
   return signals;
 }
 
-function collectCandidateTexts(result, assetKey, personaMarkers) {
+function collectCandidateTexts({ result, assetKey, personaMarkers }) {
   const candidates = [];
   const summaryText = [result.summary, result.snippet].filter(Boolean).join(" ");
-  if (summaryText) {
-    candidates.push({
-      text: summaryText,
-      sourceKind: "summary",
-      sourceBoost: 0
-    });
+  const summaryMentionsPersona = referencesPersona(summaryText, personaMarkers);
+
+  if (
+    summaryText &&
+    (!HIGH_RISK_ASSETS.has(assetKey) ||
+      result.sourceTier === "high" ||
+      summaryMentionsPersona ||
+      looksLikeFirstPersonReflection(summaryText))
+  ) {
+    candidates.push({ text: summaryText, sourceKind: "summary" });
   }
 
-  const rawContent = normalizeRawContent(result.rawContent);
-  if (!rawContent) {
-    return candidates;
-  }
-
-  const blocks = rawContent
+  const rawBlocks = String(result.rawContent ?? "")
     .split(/\n{2,}/)
     .map((block) => block.trim())
     .filter(Boolean)
-    .filter((block) => block.length >= 24 && block.length <= 1600);
+    .filter((block) => block.length >= 40 && block.length <= 1200)
+    .slice(0, 8);
 
-  for (const block of blocks) {
-    if (!looksRelevantRawBlock(block, assetKey, personaMarkers)) {
+  for (const block of rawBlocks) {
+    if (
+      HIGH_RISK_ASSETS.has(assetKey) &&
+      !referencesPersona(block, personaMarkers) &&
+      !looksLikeFirstPersonReflection(block) &&
+      !ASSET_SIGNAL_RULES[assetKey].test(block)
+    ) {
       continue;
     }
 
-    candidates.push({
-      text: block,
-      sourceKind: "raw",
-      sourceBoost: DIRECT_QUOTE_PATTERN.test(block) ? 4 : 2
-    });
+    candidates.push({ text: block, sourceKind: "raw" });
   }
 
   return candidates;
 }
 
-function normalizeRawContent(content) {
-  return String(content ?? "")
-    .replace(/\r\n/g, "\n")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/g, " ")
-    .replace(/\t/g, " ")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
-
-function looksRelevantRawBlock(block, assetKey, personaMarkers) {
-  if (isUiNoise(block)) {
-    return false;
-  }
-
-  const assetHint = RAW_CONTENT_HINTS[assetKey];
-  if (assetHint?.test(block)) {
-    if (requiresPersonaSpecificSignal(assetKey) && !referencesPersona(block, personaMarkers)) {
-      return DIRECT_QUOTE_PATTERN.test(block) && !hasNonPersonaSpeakerLabel(block, personaMarkers);
-    }
-    return true;
-  }
-
-  if (!DIRECT_QUOTE_PATTERN.test(block)) {
-    return false;
-  }
-
-  return !hasNonPersonaSpeakerLabel(block, personaMarkers);
-}
-
-function isUiNoise(block) {
-  return /首页|新用户注册|选择字号|进入专题|related content|date|editor'?s note|education ###|stem education/i.test(
-    block
-  );
-}
-
 function splitIntoSentences(content) {
-  const normalized = String(content).replace(/\r/g, "");
-  const baseSentences = normalized
-    .split(/(?:\n+|(?<=[.!?。！？]))\s*/)
-    .map((sentence) => sentence.replace(/\s+/g, " ").trim())
+  const normalized = String(content ?? "")
+    .replace(/\r/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const sentences = normalized
+    .split(/(?:\n+|(?<=[.!?。！？])\s+)/)
+    .map((sentence) => sentence.trim())
     .filter(Boolean);
 
   const expanded = [];
-  for (const sentence of baseSentences) {
+  for (const sentence of sentences) {
     expanded.push(sentence);
-
-    const clauseCandidates = containsCjk(sentence)
-      ? sentence.split(/[；，]/)
-      : sentence.split(/[;:]/);
-
-    for (const clause of clauseCandidates) {
+    const clauses = containsCjk(sentence) ? sentence.split(/[，；]/) : sentence.split(/[;:]/);
+    for (const clause of clauses) {
       const normalizedClause = clause.trim();
-      if (!normalizedClause || normalizedClause === sentence) {
-        continue;
-      }
-      if (normalizedClause.length < 18) {
+      if (!normalizedClause || normalizedClause === sentence || normalizedClause.length < 18) {
         continue;
       }
       expanded.push(normalizedClause);
@@ -524,443 +333,216 @@ function splitIntoSentences(content) {
   return expanded;
 }
 
-function cleanSignal(sentence, assetKey, personaMarkers) {
-  const cleaned = String(sentence)
+function cleanSignal({ sentence, assetKey, personaMarkers }) {
+  const cleaned = String(sentence ?? "")
     .replace(/^#+\s*/g, "")
     .replace(/^>+\s*/g, "")
-    .replace(/^\]\s*/g, "")
-    .replace(/^image\s+\d+\s+/i, "")
-    .replace(/^credit:\s*/i, "")
-    .replace(/^\d{4}年\d{1,2}月\d{1,2}日[，、]?\s*/u, "")
-    .replace(/^editor'?s note:\s*/i, "")
-    .replace(/^education\s*#+\s*stem education\s*#\s*/i, "")
-    .replace(/^[A-Za-z]+\s*\/\s*VCG via Getty\s*/i, "")
     .replace(/^\s*[-*]\s*/g, "")
-    .replace(/^[（(][一二三四五六七八九十0-9]+[）)]\s*/u, "")
     .replace(/\[[^\]]+\]/g, "")
-    .replace(/^[A-Z][^a-z]{2,}\s+/g, "")
-    .replace(/^(And|But|Moreover|Still|Yet)\s+/i, "")
+    .replace(/^editor'?s note:\s*/i, "")
+    .replace(/^credit:\s*/i, "")
+    .replace(/^\d{4}[-/]\d{1,2}[-/]\d{1,2}\s*/g, "")
+    .replace(/https?:\/\/\S+/gi, " ")
     .replace(/\s+/g, " ")
     .trim();
 
-  const minLength = containsCjk(cleaned) ? 18 : 45;
+  const minLength = containsCjk(cleaned) ? 16 : 32;
   if (cleaned.length < minLength || cleaned.length > 280) {
     return null;
   }
 
-  if (/logo|home|copyright|quick facts|sign up|newsletter|#\w+/i.test(cleaned)) {
+  if (WEAK_SIGNAL_PATTERNS.some((pattern) => pattern.test(cleaned))) {
     return null;
   }
 
-  if (/^[A-Z]\s[A-Z]\s|cambridge mass|hamden|u\.s\. department of defense/i.test(cleaned)) {
+  if (/copyright|newsletter|sign up|follow us|related content|external links|wikimedia commons|viewtype=html/i.test(cleaned)) {
     return null;
   }
 
-  if (/wikiquote has quotations related|wikimedia commons has media related|external links|touching china annual person|credit:|image \d+|proceedings of the national academy/i.test(cleaned)) {
+  if ((cleaned.match(/\d/g) || []).length > 18) {
     return null;
   }
 
-  if (/^ada lovelace\b/i.test(cleaned) && cleaned.split(" ").length < 12) {
-    return null;
-  }
-
-  if (/首页|新用户注册|选择字号|进入专题|本文共阅读|更新时间|教育学|思想库|关键词|笔会/i.test(cleaned)) {
-    return null;
-  }
-
-  if (/\/wiki\/|traditional chinese characters|pinyin|^\|.*\|$/i.test(cleaned)) {
+  if (!ASSET_SIGNAL_RULES[assetKey]?.test(cleaned)) {
     return null;
   }
 
   if (
-    /为了更好理解.+育人理念|影响.+品味的几个因素|本文作者|本文转载|课程的经历与心得|我愿结合自己的学习与研究经历|研究品味和风格及其对培育杰出人才的启示/i.test(
-      cleaned
-    )
+    HIGH_RISK_ASSETS.has(assetKey) &&
+    !referencesPersona(cleaned, personaMarkers) &&
+    !looksLikeFirstPersonReflection(cleaned)
   ) {
     return null;
   }
 
-  if (
-    assetKey === "values_and_tradeoffs" &&
-    /近日|在接受《中国科学报》专访时|在谈及这段往事时指出|作为.+联合培养的博士研究生|拥有良好科学品味的科研人员|不好的科学品味可能导致研究方向的迷失/i.test(
-      cleaned
-    )
-  ) {
-    return null;
-  }
-
-  if (requiresPersonaSpecificSignal(assetKey) && hasNonPersonaSpeakerLabel(cleaned, personaMarkers)) {
-    return null;
-  }
-
-  if (assetKey === "values_and_tradeoffs" && !isValueBearingSignal(cleaned)) {
-    return null;
-  }
-
-  if (assetKey === "logic_patterns" && !isLogicBearingSignal(cleaned) && cleaned.length < 120) {
-    return null;
-  }
-
-  return cleaned;
+  return trimExcerpt(cleaned, containsCjk(cleaned) ? 160 : 220);
 }
 
-function selectSectionSignals({ assetKey, section, signals, personaMarkers }) {
-  const keywords = SECTION_KEYWORDS[assetKey]?.[section] ?? [];
+function looksLikeFirstPersonReflection(content) {
+  return /\bI\b|\bmy\b|\bme\b|我/u.test(content);
+}
+
+function selectSectionSignals({ assetKey, section, signals }) {
+  const profile = SECTION_PROFILES[assetKey]?.[section];
   const ranked = signals
     .map((signal) => ({
       ...signal,
-      score: scoreSignal(signal, keywords, section, assetKey, personaMarkers)
+      score: scoreSignal({ signal, profile, assetKey })
     }))
+    .filter((signal) => signal.score > 0)
     .sort((left, right) => right.score - left.score || left.text.length - right.text.length);
 
   const selected = [];
-  const usedSources = new Set();
+  const usedSourceIds = new Set();
+  const usedFragments = new Set();
 
   for (const signal of ranked) {
     if (selected.length >= 3) {
       break;
     }
 
-    if (signal.score <= 0 && selected.length > 0) {
+    const fragmentKey = distillFragment(signal.text).toLowerCase();
+    if (!fragmentKey || usedFragments.has(fragmentKey)) {
       continue;
     }
 
-    if (signal.score <= 0 && selected.length === 0 && requiresPositiveSignal(assetKey)) {
-      continue;
-    }
-
-    if (usedSources.has(signal.sourceId) && selected.length >= 2) {
+    if (usedSourceIds.has(signal.sourceId) && (HIGH_RISK_ASSETS.has(assetKey) || selected.length >= 2)) {
       continue;
     }
 
     selected.push(signal);
-    usedSources.add(signal.sourceId);
+    usedSourceIds.add(signal.sourceId);
+    usedFragments.add(fragmentKey);
   }
 
   return selected;
 }
 
-function scoreSignal(signal, keywords, section, assetKey, personaMarkers) {
-  const text = signal.text;
-  const lower = text.toLowerCase();
-  let score = signal.sourceBoost ?? 0;
-  const sourceHasPersona = sourceLooksPersonaSpecific(signal, personaMarkers);
-  const textHasPersona = referencesPersona(text, personaMarkers);
+function scoreSignal({ signal, profile, assetKey }) {
+  let score = 0;
 
-  for (const keyword of keywords) {
-    if (lower.includes(String(keyword).toLowerCase())) {
-      score += 3;
-    }
-  }
-
-  if (DIRECT_QUOTE_PATTERN.test(text)) {
+  if (signal.sourceTier === "high") {
+    score += 4;
+  } else if (signal.sourceTier === "medium") {
     score += 2;
+  } else {
+    score -= 3;
   }
 
   if (signal.sourceKind === "raw") {
-    score += 1;
-  }
-
-  if (requiresPersonaSpecificSignal(assetKey)) {
-    if (sourceHasPersona) {
-      score += 4;
-    } else {
-      score -= 6;
-    }
-
-    if (textHasPersona) {
-      score += 3;
-    } else if (!isFirstPersonPrincipleStatement(text) && !isFirstPersonMethodStatement(text)) {
-      score -= 4;
-    }
-
-    if (hasNonPersonaSpeakerLabel(text, personaMarkers)) {
-      score -= 10;
-    }
-  }
-
-  if (section === "Language Fingerprints" && /".+?"|'.+?'|“.+?”/g.test(text)) {
-    score += 3;
-  }
-
-  if (assetKey === "logic_patterns" && /方法|风格|处理问题|解释|分析|回答|taste|style|approach|method/i.test(text)) {
-    score += 4;
-  }
-
-  if (assetKey === "values_and_tradeoffs" && /传统|激进|保守|国家利益|团体利益|中庸|品味|花精力|判断|independent thinking|national interest|tradition|radical|conservative/i.test(text)) {
-    score += 4;
-  }
-
-  if (isFirstPersonPrincipleStatement(text) && assetKey === "values_and_tradeoffs") {
-    score += 7;
-  }
-
-  if (isFirstPersonMethodStatement(text) && assetKey === "logic_patterns") {
-    score += 7;
-  }
-
-  const sectionBonus = SECTION_BONUS_PATTERNS[assetKey]?.[section];
-  if (sectionBonus?.test(text)) {
-    score += 5;
-  }
-
-  if (/letters|notes|wrote|described|imagined|predicted/.test(lower)) {
     score += 2;
   }
 
-  return score;
-}
-
-function buildSectionSynthesis({ assetKey, personaName, section, sectionSignals }) {
-  if (sectionSignals.length === 0) {
-    return "Working synthesis: current research does not yet provide a reliable first-pass claim for this section.";
+  if (signal.personaMentioned || looksLikeFirstPersonReflection(signal.text)) {
+    score += 2;
   }
 
-  if (prefersCjkSynthesis(personaName, sectionSignals)) {
-    return buildCjkSectionSynthesis(assetKey, section, sectionSignals);
-  }
-
-  const matchedThemes = rankThemes(sectionSignals);
-  const priorities = SECTION_THEME_PRIORITIES[assetKey]?.[section] ?? [];
-  const chosenThemes = priorities
-    .map((themeId) => matchedThemes.find((theme) => theme.id === themeId))
-    .filter(Boolean)
-    .slice(0, 2);
-
-  const summarySentences =
-    chosenThemes.length > 0
-      ? chosenThemes.map((theme) => theme.claim)
-      : [buildKeywordFallback(sectionSignals)];
-
-  return `Working synthesis: ${summarySentences.join(" ")}`;
-}
-
-function rankThemes(signals) {
-  return Object.entries(THEME_DEFINITIONS)
-    .map(([themeId, theme]) => ({
-      id: themeId,
-      claim: theme.claim,
-      score: countThemeHits(signals, theme.keywords)
-    }))
-    .filter((theme) => theme.score > 0)
-    .sort((left, right) => right.score - left.score);
-}
-
-function countThemeHits(signals, keywords) {
-  let score = 0;
-  for (const signal of signals) {
-    const lower = signal.text.toLowerCase();
-    for (const keyword of keywords) {
-      if (lower.includes(keyword)) {
-        score += 1;
+  if (profile) {
+    for (const cue of profile.cues) {
+      if (String(signal.text).toLowerCase().includes(String(cue).toLowerCase())) {
+        score += 2;
       }
     }
+
+    if (profile.required && !profile.required.test(signal.text)) {
+      score -= 4;
+    }
+
+    if (profile.avoid && profile.avoid.test(signal.text)) {
+      score -= 8;
+    }
   }
+
+  if (/\"|“|”|‘|’/.test(signal.text)) {
+    score += 1;
+  }
+
+  if (containsCjk(signal.text) === (signal.languageHint === "cjk")) {
+    score += 1;
+  }
+
+  if (WEAK_SIGNAL_PATTERNS.some((pattern) => pattern.test(signal.text))) {
+    score -= 6;
+  }
+
+  if (HIGH_RISK_ASSETS.has(assetKey) && signal.sourceTier === "low") {
+    score -= 4;
+  }
+
   return score;
 }
 
-function buildKeywordFallback(signals) {
-  const fragments = signals.map((signal) => compressSignal(signal.text)).filter(Boolean).slice(0, 3);
-
-  if (fragments.length === 0) {
-    return "Current signals are still too thin, so the section should remain explicitly provisional.";
+function buildSectionSynthesis({ assetKey, section, sectionSignals }) {
+  if (sectionSignals.length === 0) {
+    return PROVISIONAL_SENTENCE;
   }
 
-  return `Sources repeatedly point toward ${fragments.join("; ")}, so this section should be treated as a provisional but coherent pattern.`;
+  const sourceIds = new Set(sectionSignals.map((signal) => signal.sourceId));
+  const hasEnoughSupport =
+    sourceIds.size >= 2 &&
+    sectionSignals.some((signal) => signal.sourceKind === "raw" || signal.sourceTier === "high");
+
+  if (HIGH_RISK_ASSETS.has(assetKey) && !hasEnoughSupport) {
+    return PROVISIONAL_SENTENCE;
+  }
+
+  const profile = SECTION_PROFILES[assetKey]?.[section];
+  const fragments = sectionSignals
+    .slice(0, 2)
+    .map((signal) => distillFragment(signal.text))
+    .filter(Boolean);
+
+  if (fragments.length === 0 || (HIGH_RISK_ASSETS.has(assetKey) && fragments.length < 2)) {
+    return PROVISIONAL_SENTENCE;
+  }
+
+  if (containsCjk(fragments.join(" "))) {
+    return trimExcerpt(fragments.join("；"), 220);
+  }
+
+  const lead = profile?.lead ?? "The strongest recurring pattern points toward";
+  return trimExcerpt(`${lead}: ${fragments.join("; ")}.`, 420);
 }
 
-function tokenize(text) {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z\s]/g, " ")
-    .split(/\s+/)
-    .filter((token) => token.length >= 5)
-    .filter((token) => !STOPWORDS.has(token));
-}
-
-const STOPWORDS = new Set([
-  "about",
-  "after",
-  "before",
-  "being",
-  "could",
-  "their",
-  "there",
-  "these",
-  "those",
-  "which",
-  "while",
-  "would",
-  "because",
-  "through",
-  "however",
-  "instead",
-  "people",
-  "machine",
-  "mathematics",
-  "science",
-  "lovelace",
-  "wrote"
-]);
-
-const RAW_CONTENT_HINTS = {
-  logic_patterns:
-    /访谈|对话|演讲|讲话|风格|品味|taste|style|approach|method|处理问题|解释|分析|回答|讲|说|对称|美|本质|脚踏实地/i,
-  values_and_tradeoffs:
-    /访谈|对话|品味|风格|taste|tradition|conservative|radical|independent thinking|国家利益|团体利益|中庸|必要|方向|应该|不应|坚持|花精力|判断/i
-};
-
-const DIRECT_QUOTE_PATTERN = /“[^”]{6,}”|"[^"]{6,}"|杨振宁[:：]|杨先生[:：]|Professor Yang[:：]/i;
-
-const SECTION_BONUS_PATTERNS = {
-  logic_patterns: {
-    "Speaking Rhythm": /言简意赅|一针见血|口吻|语气|讲话|回答|演讲|风格|party is over|主见/i,
-    "Decision Algorithm": /直觉|修正自己的直觉|讨论|研究方法|新方向|不要进入|僧多粥少|问题扩大|判断|taste/i,
-    "Persuasion Style": /反驳|强调|主张|舌战群儒|不受别人左右|解释|说服/i,
-    "Language Fingerprints": /对称支配力量|D\+E\+F|保守的革命者|品味|风格|对称|数学之美|物理之美/i
-  },
-  values_and_tradeoffs: {
-    "Priority Hierarchy": /品味|传统|国家利益|团体利益|教育|独立思考|数学之美|物理之美/i,
-    "Conflict Rules": /只在必要的情况下|必要|新方向|保守|激进|极端|中庸|平衡/i,
-    "Acceptable Costs": /花精力|坚持|投入|长期|代价|努力|专注/i,
-    "Defaults Under Uncertainty": /判断哪些|哪类问题|研究方法|通常|倾向|最好不要|修正自己的直觉/i
-  }
-};
-
-function prefersCjkSynthesis(personaName, signals) {
-  if (containsCjk(personaName)) {
-    return true;
-  }
-  const cjkSignals = signals.filter((signal) => containsCjk(signal.text)).length;
-  return cjkSignals >= Math.ceil(signals.length / 2);
-}
-
-function buildCjkSectionSynthesis(assetKey, section, signals) {
-  const fragments = signals.map((signal) => compressSignal(signal.text)).filter(Boolean).slice(0, 3);
-
-  if (fragments.length === 0) {
-    return `工作综合：${describeSection(assetKey, section)}目前还缺少足够稳定的线索，暂时不能形成可靠初稿。`;
-  }
-
-  if (fragments.length === 1) {
-    return `工作综合：${describeSection(assetKey, section)}目前最稳定地指向“${fragments[0]}”，这一节可以先据此成稿，但仍建议后续人工压缩和去噪。`;
-  }
-
-  return `工作综合：${describeSection(assetKey, section)}反复围绕${fragments.join("；")}展开。这一节已经有初步轮廓，但仍建议后续人工压缩和去噪。`;
-}
-
-function compressSignal(text) {
-  const normalized = String(text)
-    .replace(/^["“”'']+|["“”'']+$/g, "")
-    .replace(/\s+/g, " ")
+function distillFragment(content) {
+  const text = String(content ?? "")
+    .replace(/^(and|but|however|still|yet|therefore)\s+/i, "")
+    .replace(/^(但|不过|而且|因此)\s*/u, "")
     .trim();
 
-  const separators = containsCjk(normalized)
-    ? /[；：。！？]|，(?=.{20,})/
-    : /[;:!?]|,(?=.{20,})/;
-  const [head] = normalized.split(separators);
-  const compact = (head || normalized).trim();
-  const maxLength = containsCjk(compact) ? 48 : 120;
-
-  if (compact.length <= maxLength) {
-    return compact;
+  if (!text) {
+    return "";
   }
 
-  return `${compact.slice(0, maxLength).trim()}...`;
-}
+  const clauses = containsCjk(text) ? text.split(/[，；。]/) : text.split(/[,:;]/);
+  const picked = clauses
+    .map((clause) => clause.trim())
+    .find((clause) => clause.length >= (containsCjk(text) ? 10 : 24));
 
-function isValueBearingSignal(text) {
-  return /\b(believed|insisted|advised|warned|argued that|emphasized|preferred|rather than|should|must|independent thinking|answer|new direction|obsession|tradition|conservative|radical|national interest|balance|middle way)\b|认为|主张|强调|坚持|不要|应该|不应|独立思考|判断|取舍|选择|方向|品味|痴迷|传统|保守|激进|国家利益|团体利益|中庸/i.test(
-    text
-  );
-}
-
-function isLogicBearingSignal(text) {
-  return /method|habit|asked|argued|explained|told|suggested|plan|question|read|lecture|speech|style|approach|taste|symmetry|beauty|如何|怎样|方法|习惯|解释|论证|表达|风格|讲课|演讲|读书|问题|品味|对称|美|直接|平淡|脚踏实地|本质/i.test(
-    text
-  );
-}
-
-function isFirstPersonPrincipleStatement(text) {
-  return /杨振宁[:：].*(我|我们)|杨先生[:：].*(我|我们)|\bI\b.*(think|believe|prefer|value)|我重视|我想|我觉得|我同意|我还要说/i.test(
-    text
-  );
-}
-
-function isFirstPersonMethodStatement(text) {
-  return /杨振宁[:：].*(方法|问题|方向|直觉|对称)|杨先生[:：].*(方法|问题|方向|直觉|对称)|\bI\b.*(approach|think|want|believe)|我在.*(研究|想)|我想到|我认为|我想|我觉得/i.test(
-    text
-  );
-}
-
-function requiresPositiveSignal(assetKey) {
-  return assetKey === "values_and_tradeoffs" || assetKey === "logic_patterns";
-}
-
-function requiresPersonaSpecificSignal(assetKey) {
-  return assetKey === "values_and_tradeoffs" || assetKey === "logic_patterns";
+  const fragment = trimExcerpt(picked || text, containsCjk(text) ? 90 : 140);
+  return WEAK_SIGNAL_PATTERNS.some((pattern) => pattern.test(fragment)) ? "" : fragment;
 }
 
 function buildPersonaMarkers(personaName, aliases = []) {
-  return [personaName, ...aliases]
-    .map((value) => String(value ?? "").trim().toLowerCase())
-    .filter(Boolean);
+  return [...new Set([personaName, ...aliases].map((item) => String(item).trim().toLowerCase()).filter(Boolean))];
 }
 
-function referencesPersona(text, personaMarkers) {
-  const lower = String(text ?? "").toLowerCase();
-  return personaMarkers.some((marker) => lower.includes(marker));
+function referencesPersona(content, markers) {
+  const haystack = String(content ?? "").toLowerCase();
+  return markers.some((marker) => haystack.includes(marker));
 }
 
-function sourceLooksPersonaSpecific(signal, personaMarkers) {
-  return referencesPersona(signal.title, personaMarkers) || referencesPersona(signal.url, personaMarkers);
-}
+function dedupeBySourceId(signals) {
+  const seen = new Set();
+  const deduped = [];
 
-function hasNonPersonaSpeakerLabel(text, personaMarkers) {
-  const match = String(text ?? "").match(/^([^：:]{2,24})[：:]/);
-  if (!match) {
-    return false;
-  }
-
-  const speaker = match[1].trim().toLowerCase();
-  if (!speaker) {
-    return false;
-  }
-
-  return !personaMarkers.some((marker) => speaker.includes(marker) || marker.includes(speaker));
-}
-
-function describeSection(assetKey, section) {
-  if (assetKey === "values_and_tradeoffs") {
-    switch (section) {
-      case "Priority Hierarchy":
-        return "这一人格的价值排序";
-      case "Conflict Rules":
-        return "这一人格在冲突中的取舍规则";
-      case "Acceptable Costs":
-        return "这一人格愿意承担的代价";
-      case "Defaults Under Uncertainty":
-        return "这一人格在不确定情境下的默认倾向";
-      default:
-        return "这一节";
+  for (const signal of signals) {
+    if (seen.has(signal.sourceId)) {
+      continue;
     }
+    seen.add(signal.sourceId);
+    deduped.push(signal);
   }
 
-  if (assetKey === "logic_patterns") {
-    return "这一人格的思维与表达习惯";
-  }
-
-  if (assetKey === "biography") {
-    return "这一人格的成形线索";
-  }
-
-  if (assetKey === "library") {
-    return "这一人格反复返回的知识与模型";
-  }
-
-  if (assetKey === "sensory_bias") {
-    return "这一人格的注意力与情绪纹理";
-  }
-
-  return "这一节";
+  return deduped;
 }

@@ -91,33 +91,47 @@ export async function runExtract({ args, flags, cwd }) {
   if (strategy.searchEnabled) {
     try {
       const provider = getProvider(providerName);
-      for (const asset of ASSET_DEFINITIONS) {
-        const queries = buildAssetQueries(personaName, aliases, asset.key);
-        const rawResults = [];
+      const searchOptions = {
+        maxResults: Number(flags["max-results"] ?? 5),
+        searchDepth: flags["search-depth"] ?? "advanced"
+      };
+      const assetRuns = await Promise.allSettled(
+        ASSET_DEFINITIONS.map(async (asset) => {
+          const queries = buildAssetQueries(personaName, aliases, asset.key);
+          const queryRuns = await Promise.allSettled(
+            queries.map((query) => provider.search(query, searchOptions))
+          );
+          const rawResults = queryRuns.flatMap((queryRun) =>
+            queryRun.status === "fulfilled" ? queryRun.value : []
+          );
 
-        for (const query of queries) {
-          const queryResults = await provider.search(query, {
-            maxResults: Number(flags["max-results"] ?? 5),
-            searchDepth: flags["search-depth"] ?? "advanced"
-          });
-          rawResults.push(...queryResults);
+          return {
+            assetKey: asset.key,
+            results: filterResultsForPersona({
+              personaName,
+              aliases,
+              assetKey: asset.key,
+              results: rawResults
+            })
+          };
+        })
+      );
+
+      for (const assetRun of assetRuns) {
+        if (assetRun.status !== "fulfilled") {
+          warnings.push(`Asset search failed: ${assetRun.reason?.message ?? String(assetRun.reason)}`);
+          continue;
         }
 
-        const results = filterResultsForPersona({
-          personaName,
-          aliases,
-          assetKey: asset.key,
-          results: rawResults
-        });
-
-        researchByAsset[asset.key] = results;
+        const { assetKey, results } = assetRun.value;
+        researchByAsset[assetKey] = results;
         for (const result of results) {
           const canonicalUrl = result.canonicalUrl ?? canonicalizeUrl(result.url);
           const existingId = sourceIdByUrl.get(canonicalUrl);
           if (existingId) {
             const existingSource = sourceCatalog.find((source) => source.id === existingId);
-            if (existingSource && !existingSource.assetKeys.includes(asset.key)) {
-              existingSource.assetKeys.push(asset.key);
+            if (existingSource && !existingSource.assetKeys.includes(assetKey)) {
+              existingSource.assetKeys.push(assetKey);
             }
             continue;
           }
@@ -132,7 +146,9 @@ export async function runExtract({ args, flags, cwd }) {
             provider: providerName,
             retrievedAt: toIsoString(),
             summary: result.summary ?? "",
-            assetKeys: [asset.key]
+            languageHint: result.languageHint ?? null,
+            sourceTier: result.sourceTier ?? "medium",
+            assetKeys: [assetKey]
           });
         }
       }

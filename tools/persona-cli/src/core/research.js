@@ -1,4 +1,5 @@
 import { canonicalizeUrl } from "./utils.js";
+import { normalizeResearchResults } from "./source-normalizer.js";
 
 const NOISE_PATTERNS = [
   /sign up for updates/i,
@@ -6,106 +7,100 @@ const NOISE_PATTERNS = [
   /youtube/i,
   /instagram|facebook|linkedin|x\.com|twitter/i,
   /tickets|shop|podcast|event/i,
-  /#\w+/,
   /\bblog\b/i,
-  /\binstitute\b/i,
   /\breport\b/i,
   /wikimedia commons/i,
-  /external links/i
+  /external links/i,
+  /百科专题|报名|课程|活动/u
 ];
-
-const BIBLIOGRAPHY_PATTERNS = [/^[A-Z]\s[A-Z]\s/, /\(\w+.*\d{4}\)/, /\bCambridge\b.*\d{4}/i];
 
 const ASSET_BIASES = {
   biography: {
     positive: [
-      /biography|letters|history|childhood|life|legacy/i,
-      /bbc|britannica|newyorker|st-andrews|writings/i,
-      /生平|传记|早年|经历|人物|口述/i
+      /biography|memoir|letters|history|childhood|life|legacy/i,
+      /interview|profile|obituary/i,
+      /生平|成长|早年|经历|传记|回忆|口述/u
     ],
-    negative: [/quotes|kids|youtube/i, /百科专题|报名|课程|下载/i]
+    negative: [/quotes|kids|youtube/i]
   },
   library: {
     positive: [
-      /letters|mentor|books|writings|notes|philosophy|science/i,
-      /bbc|newyorker|marginalian|st-andrews/i,
-      /思想|方法|学术|导师|回忆|访谈/i
+      /mentor|books|writings|notes|philosophy|science|framework|model/i,
+      /letters|conversation|memoir/i,
+      /思想|方法|导师|著作|阅读|理论|学术|回忆/u
     ],
-    negative: [/kids|youtube/i, /百科专题|报名|课程|下载/i]
+    negative: [/kids|youtube/i]
   },
   sensory_bias: {
-    positive: [/letters|quotes|imagination|habits|personality/i, /性格|习惯|喜好|厌恶|细节/i],
-    negative: [/institute|report|newsletter/i, /机构|报告|简章/i]
+    positive: [/habits|personality|preferences|details|memory/i, /性格|习惯|偏好|厌恶|细节|记忆/u],
+    negative: [/newsletter|report|shop|event/i]
   },
   logic_patterns: {
     positive: [
-      /letters|notes|quote|rhetoric|style|speaking/i,
-      /bbc|writings|classics|marginalian/i,
-      /演讲|表达|论证|访谈|讲话|语录|讲课/i
+      /interview|speech|lecture|style|speaking|letters|notes|argument/i,
+      /访谈|演讲|表达|论证|风格|谈话|讲座/u
     ],
-    negative: [/kids|youtube|event/i, /活动|报名|课程/i]
+    negative: [/kids|youtube|event/i]
   },
   values_and_tradeoffs: {
     positive: [
-      /letters|beliefs|discipline|advised|insisted|emphasized|independent thinking|speech|lecture|interview/i,
-      /bbc|newyorker|writings|marginalian|st-andrews/i,
-      /价值观|原则|取舍|信念|判断|回忆|访谈|独立思考|学术态度|强调|主张|坚持|品味|方向|科学研究/i
+      /beliefs|discipline|advised|insisted|emphasized|independent thinking|judgment|taste|research style/i,
+      /interview|speech|lecture|memoir|letters/i,
+      /价值|原则|取舍|品味|判断|方向|独立思考|研究风格|学术态度|坚持|强调/u
     ],
-    negative: [
-      /quotes|kids|youtube|institute|report|event|wikiquote|wikimedia commons|external links|honors|awards|prize|biographical/i,
-      /机构|课程|活动|简章/i
-    ]
+    negative: [/quotes|youtube|event|honors|awards|prize|biographical/i]
   }
-};
-
-const SOURCE_DOMAIN_BONUSES = [
-  { pattern: /britannica\.com/i, score: 3 },
-  { pattern: /\.edu(\.|\/|$)|\.ac\./i, score: 2 },
-  { pattern: /ias\.edu|nankai\.edu\.cn/i, score: 3 }
-];
-
-const SOURCE_DOMAIN_PENALTIES = [
-  { pattern: /wikiquote\.org/i, score: -12 },
-  { pattern: /wikipedia\.org/i, score: -1.5 }
-];
-
-const SOURCE_TITLE_HINTS = {
-  logic_patterns: [
-    { pattern: /访谈|interview|对话|风格|品味|研究品味|speech|lecture/i, score: 6 },
-    { pattern: /教育思想|style|approach|method/i, score: 4 }
-  ],
-  values_and_tradeoffs: [
-    { pattern: /品味|风格|访谈|interview|对话|科学研究|taste|style/i, score: 6 },
-    { pattern: /传统|独立思考|国家利益|中庸|conservative|revolutionary/i, score: 4 }
-  ]
 };
 
 const ASSET_MARKERS = {
   biography:
-    /born|childhood|family|mother|father|early|moved|war|mentor|formation|raised|生平|成长|早年|家庭|父亲|母亲|求学|战乱|转折/i,
+    /born|childhood|family|mother|father|early|moved|war|mentor|formation|raised|生平|成长|早年|家庭|父亲|母亲|求学|转折/u,
   library:
-    /mentor|book|books|influence|theory|model|framework|symmetry|read|reading|思想|导师|读书|理论|模型|方法|影响|学术/i,
+    /mentor|book|books|influence|theory|model|framework|symmetry|read|reading|思想|导师|著作|理论|模型|方法|影响|学术/u,
   sensory_bias:
-    /habit|liked|loved|hated|noticed|comfort|calm|disgust|texture|personality|习惯|喜好|厌恶|回忆|细节|性格|注意/i,
+    /habit|liked|loved|hated|noticed|comfort|calm|disgust|texture|personality|习惯|偏好|厌恶|细节|性格|注意/u,
   logic_patterns:
-    /method|habit|explained|argued|asked|question|plan|style|speech|lecture|read|writing|方法|习惯|解释|论证|表达|风格|讲课|演讲/i,
+    /method|habit|explained|argued|asked|question|plan|style|speech|lecture|writing|方法|论证|表达|风格|演讲|谈话/u,
   values_and_tradeoffs:
-    /believed|insisted|advised|warned|argued that|emphasized|preferred|rather than|should|must|independent thinking|judgment|taste|direction|courage|research style|scientific taste|认为|主张|强调|坚持|不要|应该|不应|独立思考|判断|取舍|选择|方向|品味|科学研究/i
+    /believed|insisted|advised|warned|emphasized|preferred|rather than|should|must|judgment|taste|direction|courage|principle|认为|主张|强调|坚持|应该|不应|判断|取舍|选择|方向|品味|原则/u
+};
+
+const SOURCE_TITLE_HINTS = {
+  logic_patterns: [
+    { pattern: /interview|speech|lecture|conversation|style|approach/i, score: 5 },
+    { pattern: /访谈|演讲|对话|风格|方法/u, score: 5 }
+  ],
+  values_and_tradeoffs: [
+    { pattern: /interview|speech|lecture|beliefs|principles|taste|style/i, score: 6 },
+    { pattern: /访谈|演讲|品味|原则|取舍|价值/u, score: 6 }
+  ]
+};
+
+const SOURCE_TIER_SCORES = {
+  high: 4,
+  medium: 1,
+  low: -4
 };
 
 export function filterResultsForPersona({ personaName, aliases = [], assetKey, results }) {
+  const normalizedResults = normalizeResearchResults({
+    results,
+    personaName,
+    aliases,
+    assetKey
+  });
   const fullName = personaName.toLowerCase();
   const normalizedAliases = aliases.map((alias) => alias.toLowerCase());
   const tokens = personaName
     .toLowerCase()
     .split(/\s+/)
-    .filter((token) => token.length > 2);
+    .filter((token) => token.length > 1);
   const anchorToken = tokens[tokens.length - 1] ?? tokens[0] ?? fullName;
 
-  const rankedResults = results
+  const rankedResults = normalizedResults
     .map((result) => ({
       ...result,
-      canonicalUrl: canonicalizeUrl(result.url),
+      canonicalUrl: result.canonicalUrl ?? canonicalizeUrl(result.url),
       relevanceScore: scoreResult({
         result,
         fullName,
@@ -140,7 +135,7 @@ export function filterResultsForPersona({ personaName, aliases = [], assetKey, r
 }
 
 function scoreResult({ result, fullName, aliases, anchorToken, assetKey }) {
-  const haystack = `${result.title ?? ""} ${result.summary ?? ""} ${result.url ?? ""}`.toLowerCase();
+  const haystack = `${result.searchText ?? ""} ${result.url ?? ""}`.toLowerCase();
   const titleHaystack = `${result.title ?? ""} ${result.url ?? ""}`;
   const titleLower = String(result.title ?? "").toLowerCase();
   const hasPersonaInTitle =
@@ -160,17 +155,12 @@ function scoreResult({ result, fullName, aliases, anchorToken, assetKey }) {
       score += 4;
     }
   }
-  if (assetKey && haystack.includes(assetKey.replaceAll("_", " "))) {
-    score += 1;
-  }
 
-  if (/biography|letters|history|mathematician|writer|engine|analytical/i.test(haystack)) {
-    score += 2;
-  }
+  score += SOURCE_TIER_SCORES[result.sourceTier] ?? 0;
 
   const markerPattern = ASSET_MARKERS[assetKey];
   if (markerPattern) {
-    if (markerPattern.test(haystack)) {
+    if (markerPattern.test(result.searchText ?? "")) {
       score += 5;
     } else if (assetKey === "values_and_tradeoffs" || assetKey === "logic_patterns") {
       score -= 4;
@@ -180,12 +170,12 @@ function scoreResult({ result, fullName, aliases, anchorToken, assetKey }) {
   const assetBias = ASSET_BIASES[assetKey];
   if (assetBias) {
     for (const pattern of assetBias.positive) {
-      if (pattern.test(haystack)) {
+      if (pattern.test(result.searchText ?? "")) {
         score += 3;
       }
     }
     for (const pattern of assetBias.negative) {
-      if (pattern.test(haystack)) {
+      if (pattern.test(result.searchText ?? "")) {
         score -= 4;
       }
     }
@@ -201,35 +191,9 @@ function scoreResult({ result, fullName, aliases, anchorToken, assetKey }) {
     score -= 6;
   }
 
-  if (/wikiquote has quotations related|wikimedia commons has media related|touching china annual person/i.test(haystack)) {
-    score -= 14;
-  }
-
-  if (assetKey === "values_and_tradeoffs" && /honors|awards|honorary degrees|biographical|chief interest in two fields|theoretical physics were recognized/i.test(haystack)) {
-    score -= 8;
-  }
-
-  for (const rule of SOURCE_DOMAIN_BONUSES) {
-    if (rule.pattern.test(result.url ?? "")) {
-      score += rule.score;
-    }
-  }
-
-  for (const rule of SOURCE_DOMAIN_PENALTIES) {
-    if (rule.pattern.test(result.url ?? "")) {
-      score += rule.score;
-    }
-  }
-
   for (const rule of SOURCE_TITLE_HINTS[assetKey] ?? []) {
     if (rule.pattern.test(titleHaystack)) {
       score += rule.score;
-    }
-  }
-
-  for (const pattern of BIBLIOGRAPHY_PATTERNS) {
-    if (pattern.test(result.summary ?? "")) {
-      score -= 3;
     }
   }
 
@@ -241,8 +205,16 @@ function scoreResult({ result, fullName, aliases, anchorToken, assetKey }) {
     if (hasPersonaInTitle) {
       score += 3;
     } else {
-      score -= 6;
+      score -= 5;
     }
+  }
+
+  if ((assetKey === "values_and_tradeoffs" || assetKey === "logic_patterns") && result.sourceTier === "low") {
+    score -= 6;
+  }
+
+  if (result.rawContent) {
+    score += 1;
   }
 
   return score;
