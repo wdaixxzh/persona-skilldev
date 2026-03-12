@@ -313,6 +313,8 @@ function refineAssetHeuristically({ asset, document, sourceMap, sectionTargets =
 
     const sourceIds = [...new Set(current.sourceIds)].slice(0, 3);
     const evidence = chooseEvidence({
+      assetKey: asset.key,
+      sectionName,
       evidence: current.evidence,
       sourceIds: sectionTarget?.preferredSourceIds?.length > 0 ? sectionTarget.preferredSourceIds : sourceIds,
       sourceMap,
@@ -320,6 +322,7 @@ function refineAssetHeuristically({ asset, document, sourceMap, sectionTargets =
     });
 
     const synthesis = cleanupSynthesis({
+      assetKey: asset.key,
       sectionName,
       synthesis: current.synthesis,
       evidence,
@@ -548,6 +551,7 @@ function normalizeRefinedSections({ asset, document, rawSections, sourceMap, sec
       maxLength: containsCjk(payload.synthesis) ? 220 : 420
     });
     const synthesis = cleanedPayloadSynthesis || cleanupSynthesis({
+      assetKey: asset.key,
       sectionName,
       synthesis: previous.synthesis,
       evidence: previous.evidence,
@@ -565,6 +569,8 @@ function normalizeRefinedSections({ asset, document, rawSections, sourceMap, sec
           )
         ];
     const evidence = chooseEvidence({
+      assetKey: asset.key,
+      sectionName,
       evidence: previous.evidence,
       sourceIds,
       sourceMap,
@@ -581,7 +587,7 @@ function normalizeRefinedSections({ asset, document, rawSections, sourceMap, sec
   return sections;
 }
 
-function chooseEvidence({ evidence, sourceIds, sourceMap, suppressedClaims = [] }) {
+function chooseEvidence({ assetKey = null, sectionName = "", evidence, sourceIds, sourceMap, suppressedClaims = [] }) {
   const filteredEvidence = [];
   for (const item of evidence ?? []) {
     if (matchesAnyClaim(item, suppressedClaims)) {
@@ -595,6 +601,8 @@ function chooseEvidence({ evidence, sourceIds, sourceMap, suppressedClaims = [] 
   }
 
   return cleanRefineEvidence({
+    assetKey,
+    sectionName,
     evidence: filteredEvidence,
     sourceIds,
     sourceMap,
@@ -603,6 +611,7 @@ function chooseEvidence({ evidence, sourceIds, sourceMap, suppressedClaims = [] 
 }
 
 function cleanupSynthesis({
+  assetKey = null,
   sectionName,
   synthesis,
   evidence,
@@ -610,6 +619,7 @@ function cleanupSynthesis({
   suppressedClaims = []
 }) {
   return cleanRefineSynthesis({
+    assetKey,
     sectionName,
     synthesis,
     evidence,

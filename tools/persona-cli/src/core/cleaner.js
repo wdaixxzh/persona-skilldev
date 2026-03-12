@@ -10,7 +10,8 @@ const HARD_JUNK_PATTERNS = [
   /viewtype=html/i,
   /seed signals|source map|synthesis notes/i,
   /working synthesis/i,
-  /_full-scale_[a-z0-9_]+/i
+  /_full-scale_[a-z0-9_]+/i,
+  /\u9996\u9875|\u76f8\u5173\u9605\u8bfb|\u76f8\u5173\u6587\u7ae0|\u8d23\u4efb\u7f16\u8f91|\u6765\u6e90[:\uff1a]/u
 ];
 
 const SOFT_NOISE_PATTERNS = [
@@ -19,42 +20,150 @@ const SOFT_NOISE_PATTERNS = [
   /^current synthesis remains too thin.*$/i,
   /^no explicit evidence mapping was retained after refinement\.?\s*$/i,
   /this section already has .*?$/i,
-  /^工作综合[:：]\s*/u,
-  /^在进入定稿前仍需人工复核[:：]?\s*/u
+  /^sources repeatedly frame the persona'?s formation around[:\s-]*/i,
+  /^the clearest turning points? (?:cluster around|is)[:\s-]*/i,
+  /^the emotional pattern repeatedly returns to[:\s-]*/i,
+  /^across these experiences, the durable interpretation appears to be that[:\s-]*/i,
+  /^the strongest recurring influences come from[:\s-]*/i,
+  /^the research material points to durable mental models around[:\s-]*/i,
+  /^the persona repeatedly returns to[:\s-]*/i,
+  /^the clearest negative boundary is against[:\s-]*/i
 ];
 
 const HEADLINE_PATTERNS = [
   / - by /i,
   /wikipedia|pekingnology|chinadaily|scientific american|new biography captures/i,
-  /清华校友|科学网|百科|维基/i
+  /\u6e05\u534e\u6821\u53cb|\u79d1\u5b66\u7f51|\u767e\u79d1/i
 ];
 
 const ATTRIBUTION_PATTERNS = [
   /^[A-Z][A-Za-z .'-]{1,48}\s(?:said|wrote|called|described|argued|explained|noted|observed)\b/i,
   /^according to\b/i,
-  /^[\p{Script=Han}]{2,12}(?:表示|指出|认为|提到|写道|说过|曾说|强调)/u
+  /^[\p{Script=Han}]{2,12}(?:\u8868\u793a|\u6307\u51fa|\u8ba4\u4e3a|\u63d0\u5230|\u5199\u9053|\u8bf4\u8fc7|\u66fe\u8bf4|\u5f3a\u8c03)/u
 ];
 
 const SENTENCE_SPLIT_PATTERN = /(?<=[.!?。！？])\s+/;
-const COMMON_CHINESE_CHARACTERS = /[的一是在不了有人他她我你这那个们中大为上个国到说时要就出会可也后作里用道行所然家种事成方多经么学法都同现当没动面起看天分还进好小部其些主样理心前开因只从想实日军者意无力它与长把机公此已工使情明性知全三关点正业外将两高间由问最重并物手应战向头文体政美相见被利什二等产或新身果加斯月话合回特代内信表化老给世位次度门任常先海通教儿原东声提及比员解水名真论处走义各入几口认条平系气题活更别打女变四神总何电数安少报才结反受目太量再感建务做接必场件计管期市直德资命山金指克许统区保至队形社便空决治展马科司五基眼书非则听白却界达光放强即像难且权思王象完设式色路记南品住告类求据程北边死张该交规万取拉格望觉术领共确传师观清今切院让识候带争运笑飞风步改收根干造言联持组每济车亲极林服快办议往元英士证近失转夫令准布始怎呢存未远叫台单影具罗字爱击流备兵连调深商算质团集百需价花党华城石级整府离况亚请技际约示复病息究线似官火断精满支视消越器容照须九增研写称企八功吗包片史委乎查轻易早曾除农找装广显吧阿李标谈吃图念六引历首医局突专费号]/u;
+const COMMON_CHINESE_CHARACTERS =
+  /[\u7684\u4e00\u662f\u4e0d\u4e86\u5728\u4eba\u6709\u6211\u4ed6\u8fd9\u4e2a\u4eec\u4e2d\u6765\u4e0a\u5927\u4e3a\u548c\u56fd\u5730\u5230\u4ee5\u8bf4\u65f6\u8981\u5c31\u51fa\u4f1a\u53ef\u4e5f\u4f60\u5bf9\u751f\u80fd\u800c\u5b50\u90a3\u5f97\u4e8e\u7740\u4e0b\u81ea\u4e4b\u5e74\u8fc7\u53d1\u540e\u4f5c\u91cc\u7528\u9053\u884c\u6240\u7136\u5bb6\u79cd\u4e8b\u6210\u65b9\u591a\u7ecf\u4e48\u53bb\u6cd5\u5b66\u5982\u90fd\u540c\u73b0\u5f53\u6ca1\u52a8\u9762\u8d77\u770b\u5b9a\u5929\u5206\u8fd8\u8fdb\u597d\u5c0f\u90e8\u5176\u4e9b\u4e3b\u6837\u7406\u5fc3\u5979\u672c\u524d\u5f00\u4f46\u56e0\u53ea\u4ece\u60f3\u5b9e\u65e5\u519b\u8005\u610f\u65e0\u529b\u5b83\u4e0e\u957f\u628a\u673a\u5341\u6c11\u7b2c\u516c\u6b64\u5df2\u5de5\u4f7f\u60c5\u660e\u6027\u77e5\u5168\u4e09\u53c8\u5173\u70b9\u6b63\u4e1a\u5916\u5c06\u4e24\u9ad8\u95f4\u7531\u95ee\u5f88\u6700\u91cd\u5e76\u7269\u624b]/u;
 
-export function cleanRefineEvidence({ evidence = [], sourceIds = [], sourceMap = new Map(), maxItems = 3 }) {
+const SECTION_RULES = {
+  biography: {
+    "Formation Arc": {
+      required: /born|childhood|raised|grew up|family|mother|father|early|birth|\u751f\u4e8e|\u65e9\u5e74|\u6210\u957f|\u5bb6\u5ead|\u6bcd\u4eb2|\u7236\u4eb2/u,
+      avoid: /married|wife|husband|father of three|honorary doctorate|award/i,
+      lead: "The formation story consistently returns to"
+    },
+    "Turning Points": {
+      required: /mentor|war|returned|studied|moved|published|joined|left|turned toward|\u6c42\u5b66|\u6218\u4e71|\u56de\u56fd|\u8f6c\u5411|\u5bfc\u5e08|\u53d1\u8868/u,
+      avoid: /married|father of three|honorary doctorate|award|recognized by/i,
+      lead: "The clearest turning point is"
+    },
+    "Recurring Wounds And Sources Of Pride": {
+      required: /pressure|illness|loss|legacy|recognition|strain|pride|maligned|\u538b\u529b|\u75be\u75c5|\u5931\u53bb|\u8363\u8a89|\u575a\u6301|\u53d7\u632b/u,
+      lead: "The emotional charge repeatedly gathers around"
+    },
+    "Enduring Interpretation Of Experience": {
+      required: /believed|thought|interpreted|described|saw|wrote|\u8ba4\u4e3a|\u7406\u89e3|\u89e3\u91ca|\u770b\u5f85|\u5199\u9053/u,
+      lead: "A durable reading of these experiences is that"
+    }
+  },
+  library: {
+    "Core Influences": {
+      required: /mentor|teacher|book|books|letters|influence|institution|\u5bfc\u5e08|\u8001\u5e08|\u8457\u4f5c|\u9605\u8bfb|\u4e66\u4fe1|\u5f71\u54cd/u,
+      avoid: /many advantages|get social|available online|published on|author central|update your books|profile picture|amazon/i,
+      lead: "The strongest intellectual influences come from"
+    },
+    "Mental Models": {
+      required: /model|theory|method|symmetry|logic|framework|taste|poetical science|\u6a21\u578b|\u7406\u8bba|\u65b9\u6cd5|\u5bf9\u79f0|\u6846\u67b6|\u54c1\u5473/u,
+      avoid: /let'?s move on|many advantages|author central|update your books|amazon/i,
+      lead: "The most stable mental model here is"
+    },
+    "Recurring References": {
+      required: /letters|wrote|returned|described|called|quote|writing|\u4e66\u4fe1|\u5199\u9053|\u63d0\u5230|\u56de\u5230|\u53cd\u590d/u,
+      avoid: /author central|update your books|amazon/i,
+      lead: "The persona repeatedly returns to"
+    },
+    "Ideas Rejected Or Distrusted": {
+      required: /rather than|against|distrust|rejected|instead|not|without|\u53cd\u5bf9|\u8b66\u60d5|\u62d2\u7edd|\u800c\u4e0d\u662f|\u4e0d\u613f/u,
+      avoid: /author central|update your books|amazon/i,
+      lead: "The clearest negative boundary is against"
+    }
+  }
+};
+
+const SECTION_MATCHERS = {
+  biography: {
+    "Formation Arc": {
+      requiredAny: ["born", "childhood", "raised", "grew up", "family", "mother", "father", "early", "birth"],
+      avoidAny: ["married", "wife", "husband", "father of three", "honorary doctorate", "award"]
+    },
+    "Turning Points": {
+      requiredAny: ["mentor", "war", "returned", "studied", "moved", "published", "joined", "left", "turned toward"],
+      avoidAny: ["outwardly", "married", "father of three", "honorary doctorate", "award", "recognized by"]
+    },
+    "Recurring Wounds And Sources Of Pride": {
+      requiredAny: ["pressure", "illness", "loss", "legacy", "recognition", "strain", "pride", "maligned"]
+    },
+    "Enduring Interpretation Of Experience": {
+      requiredAny: ["believed", "thought", "interpreted", "described", "saw", "wrote", "felt", "understood"]
+    }
+  },
+  library: {
+    "Core Influences": {
+      requiredAny: ["mentor", "teacher", "book", "books", "letters", "influence", "institution"],
+      avoidAny: ["author central", "update your books", "profile picture", "amazon", "best books", "many advantages"]
+    },
+    "Mental Models": {
+      requiredAny: ["model", "theory", "framework", "symmetry", "logic", "taste", "poetical science"],
+      avoidAny: ["author central", "update your books", "amazon", "let's move on", "many advantages"]
+    },
+    "Recurring References": {
+      requiredAny: ["letters", "wrote", "returned", "described", "called", "quote", "writing"],
+      avoidAny: ["author central", "update your books", "amazon", "best books"]
+    },
+    "Ideas Rejected Or Distrusted": {
+      requiredAny: ["rather than", "against", "distrust", "rejected", "instead", "not ", "without"],
+      avoidAny: ["author central", "update your books", "amazon", "best books"]
+    }
+  }
+};
+
+const GENERIC_SECTION_LEADS = {
+  "Priority Hierarchy": "A more stable reading is that",
+  "Conflict Rules": "Under conflict, a more stable reading is that",
+  "Acceptable Costs": "A more stable reading is that the persona accepts",
+  "Defaults Under Uncertainty": "Under uncertainty, a more stable reading is that",
+  "Speaking Rhythm": "A more stable reading is that the speaking rhythm stays",
+  "Decision Algorithm": "A more stable reading is that the decision pattern favors",
+  "Persuasion Style": "A more stable reading is that persuasion tends to move through",
+  "Language Fingerprints": "A more stable reading is that the language fingerprints carry"
+};
+
+export function cleanRefineEvidence({
+  assetKey = null,
+  sectionName = "",
+  evidence = [],
+  sourceIds = [],
+  sourceMap = new Map(),
+  maxItems = 3
+}) {
   const kept = [];
   const seen = new Set();
 
   for (const item of evidence) {
-    const cleaned = cleanEvidenceItem(item);
-    if (!cleaned) {
-      continue;
+    for (const cleaned of extractCandidateSentences(item, { assetKey, sectionName })) {
+      const fingerprint = cleaned.toLowerCase();
+      if (seen.has(fingerprint)) {
+        continue;
+      }
+
+      seen.add(fingerprint);
+      kept.push(cleaned);
+      if (kept.length >= maxItems) {
+        break;
+      }
     }
 
-    const fingerprint = cleaned.toLowerCase();
-    if (seen.has(fingerprint)) {
-      continue;
-    }
-
-    seen.add(fingerprint);
-    kept.push(cleaned);
     if (kept.length >= maxItems) {
       break;
     }
@@ -66,28 +175,34 @@ export function cleanRefineEvidence({ evidence = [], sourceIds = [], sourceMap =
     }
 
     const source = sourceMap.get(sourceId);
-    if (!source?.title) {
-      continue;
-    }
+    const candidates =
+      assetKey === "biography" || assetKey === "library"
+        ? [source?.summary]
+        : [source?.summary, source?.title];
 
-    const fallback = cleanEvidenceItem(`${source.title} [${source.id}]`);
-    if (!fallback) {
-      continue;
-    }
+    for (const candidate of candidates) {
+      for (const cleaned of extractCandidateSentences(candidate, { assetKey, sectionName })) {
+        const fingerprint = cleaned.toLowerCase();
+        if (seen.has(fingerprint)) {
+          continue;
+        }
 
-    const fingerprint = fallback.toLowerCase();
-    if (seen.has(fingerprint)) {
-      continue;
-    }
+        seen.add(fingerprint);
+        kept.push(cleaned);
+        break;
+      }
 
-    seen.add(fingerprint);
-    kept.push(fallback);
+      if (kept.length >= maxItems) {
+        break;
+      }
+    }
   }
 
   return kept.slice(0, maxItems);
 }
 
 export function cleanRefineSynthesis({
+  assetKey = null,
   sectionName,
   synthesis,
   evidence = [],
@@ -98,21 +213,11 @@ export function cleanRefineSynthesis({
     .flatMap((item) => splitIntoSentences(cleanNoise(String(item ?? ""))))
     .filter((sentence) => sentence && !matchesSuppressed(sentence, suppressedClaims))
     .filter(isUsableSentence)
+    .filter((sentence) => matchesSectionRule(assetKey, sectionName, sentence))
     .slice(0, 2);
 
   if (preferredSentences.length > 0) {
-    return finalizeParagraph(preferredSentences.join(" "));
-  }
-
-  const synthesisSentences = splitIntoSentences(cleanNoise(String(synthesis ?? "")))
-    .filter((sentence) => sentence && !matchesSuppressed(sentence, suppressedClaims))
-    .filter(isUsableSentence)
-    .filter(looksLikeAssertion)
-    .filter((sentence) => !looksLikeLiteralAttribution(sentence))
-    .slice(0, 3);
-
-  if (synthesisSentences.length > 0) {
-    return finalizeParagraph(synthesisSentences.join(" "));
+    return finalizeParagraph(buildSectionSummary(assetKey, sectionName, preferredSentences));
   }
 
   const evidenceSentences = evidence
@@ -124,10 +229,23 @@ export function cleanRefineSynthesis({
     .filter(isUsableSentence)
     .filter(looksLikeAssertion)
     .filter((sentence) => !looksLikeLiteralAttribution(sentence))
+    .filter((sentence) => matchesSectionRule(assetKey, sectionName, sentence))
     .slice(0, 2);
 
   if (evidenceSentences.length > 0) {
-    return finalizeParagraph(buildEvidenceFallback(sectionName, evidenceSentences));
+    return finalizeParagraph(buildSectionSummary(assetKey, sectionName, evidenceSentences));
+  }
+
+  const synthesisSentences = splitIntoSentences(cleanNoise(String(synthesis ?? "")))
+    .filter((sentence) => sentence && !matchesSuppressed(sentence, suppressedClaims))
+    .filter(isUsableSentence)
+    .filter(looksLikeAssertion)
+    .filter((sentence) => !looksLikeLiteralAttribution(sentence))
+    .filter((sentence) => matchesSectionRule(assetKey, sectionName, sentence))
+    .slice(0, 3);
+
+  if (synthesisSentences.length > 0) {
+    return finalizeParagraph(buildSectionSummary(assetKey, sectionName, synthesisSentences));
   }
 
   if (suppressedClaims.length > 0) {
@@ -171,6 +289,22 @@ function cleanEvidenceItem(content) {
   }
 
   return trimExcerpt(cleaned, containsCjk(cleaned) ? 120 : 180);
+}
+
+function extractCandidateSentences(content, { assetKey, sectionName }) {
+  const normalized = cleanNoise(stripSourceMarkers(String(content ?? "")));
+  if (!normalized || looksLikeJunk(normalized)) {
+    return [];
+  }
+
+  const sentences = splitIntoSentences(normalized);
+  const candidates = sentences.length > 0 ? sentences : [normalized];
+
+  return candidates
+    .map((sentence) => cleanEvidenceItem(sentence))
+    .filter(Boolean)
+    .filter((sentence) => matchesSectionRule(assetKey, sectionName, sentence))
+    .slice(0, 2);
 }
 
 function cleanNoise(content) {
@@ -304,8 +438,7 @@ function looksLikeMojibakeCjk(content) {
   }
 
   const commonChars = normalized.match(COMMON_CHINESE_CHARACTERS) ?? [];
-  const commonRatio = commonChars.length / cjkChars.length;
-  return commonRatio < 0.08;
+  return commonChars.length / cjkChars.length < 0.18;
 }
 
 function matchesSuppressed(content, suppressedClaims) {
@@ -331,43 +464,95 @@ function finalizeParagraph(content) {
   return trimExcerpt(cleanNoise(content), containsCjk(content) ? 220 : 420);
 }
 
-function buildEnglishLead(sectionName, sentences) {
-  const [first, ...rest] = sentences;
-  switch (sectionName) {
-    case "Priority Hierarchy":
-      return `A more stable reading is that ${lowercaseFirst(first)} ${rest.join(" ")}`.trim();
-    case "Conflict Rules":
-      return `Under conflict, a more stable reading is that ${lowercaseFirst(first)} ${rest.join(" ")}`.trim();
-    case "Acceptable Costs":
-      return `A more stable reading is that the persona accepts ${lowercaseFirst(first)} ${rest.join(" ")}`.trim();
-    case "Defaults Under Uncertainty":
-      return `Under uncertainty, a more stable reading is that ${lowercaseFirst(first)} ${rest.join(" ")}`.trim();
-    case "Speaking Rhythm":
-      return `A more stable reading is that the speaking rhythm stays ${lowercaseFirst(first)} ${rest.join(" ")}`.trim();
-    case "Decision Algorithm":
-      return `A more stable reading is that the decision pattern favors ${lowercaseFirst(first)} ${rest.join(" ")}`.trim();
-    case "Persuasion Style":
-      return `A more stable reading is that persuasion tends to move through ${lowercaseFirst(first)} ${rest.join(" ")}`.trim();
-    case "Language Fingerprints":
-      return `A more stable reading is that the language fingerprints carry ${lowercaseFirst(first)} ${rest.join(" ")}`.trim();
-    default:
-      return sentences.join(" ");
+function matchesSectionRule(assetKey, sectionName, sentence) {
+  if (!assetKey || !sectionName) {
+    return true;
   }
+
+  const haystack = String(sentence ?? "").toLowerCase();
+  const matcher = SECTION_MATCHERS[assetKey]?.[sectionName];
+  if (matcher) {
+    if (matcher.avoidAny?.some((token) => haystack.includes(token))) {
+      return false;
+    }
+
+    if (matcher.requiredAny?.some((token) => haystack.includes(token))) {
+      return true;
+    }
+
+    return false;
+  }
+
+  const rule = SECTION_RULES[assetKey]?.[sectionName];
+  if (!rule) {
+    return true;
+  }
+
+  if (rule.avoid && rule.avoid.test(sentence)) {
+    return false;
+  }
+
+  if (rule.required && !rule.required.test(sentence)) {
+    return false;
+  }
+
+  return true;
 }
 
-function buildEvidenceFallback(sectionName, sentences) {
-  if (containsCjk(sentences.join(" "))) {
-    return sentences.join(" ");
+function buildSectionSummary(assetKey, sectionName, sentences) {
+  const uniqueSentences = dedupeSentences(sentences);
+  const fragments = uniqueSentences
+    .map((sentence) => distillFragment(sentence))
+    .filter(Boolean)
+    .slice(0, 2);
+
+  if (fragments.length === 0) {
+    return uniqueSentences.join(" ");
   }
 
-  return buildEnglishLead(sectionName, sentences);
+  const lead =
+    SECTION_RULES[assetKey]?.[sectionName]?.lead ??
+    GENERIC_SECTION_LEADS[sectionName] ??
+    "A more stable reading is that";
+
+  if (containsCjk(fragments.join(" "))) {
+    return fragments.join("；");
+  }
+
+  return `${lead} ${fragments.join("; ")}.`;
 }
 
-function lowercaseFirst(content) {
-  const value = String(content ?? "").trim();
-  if (!value) {
-    return value;
+function distillFragment(sentence) {
+  const normalized = cleanNoise(sentence)
+    .replace(/^(and|but|however|still|yet|therefore)\s+/i, "")
+    .replace(/^later in life[, ]*/i, "")
+    .replace(/^this autobiography\/biography.*$/i, "")
+    .trim();
+
+  if (!normalized) {
+    return "";
   }
 
-  return `${value.slice(0, 1).toLowerCase()}${value.slice(1)}`;
+  const clauses = containsCjk(normalized) ? normalized.split(/[，；。]/) : normalized.split(/[,:;]/);
+  const picked = clauses
+    .map((clause) => clause.trim())
+    .find((clause) => clause.length >= (containsCjk(normalized) ? 10 : 24));
+
+  return trimExcerpt(picked || normalized, containsCjk(normalized) ? 90 : 140);
+}
+
+function dedupeSentences(sentences) {
+  const seen = new Set();
+  const deduped = [];
+
+  for (const sentence of sentences) {
+    const key = distillFragment(sentence).toLowerCase();
+    if (!key || seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    deduped.push(sentence);
+  }
+
+  return deduped;
 }
