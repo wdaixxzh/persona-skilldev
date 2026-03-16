@@ -25,11 +25,11 @@ const ASSET_BIASES = {
   },
   library: {
     positive: [
-      /mentor|books|writings|notes|philosophy|science|framework|model/i,
-      /letters|conversation|memoir/i,
-      /思想|方法|导师|著作|阅读|理论|学术|回忆/u
+      /mentor|writings|notes|philosophy|science|framework|model|lecture|essay|interview|selected papers|research style/i,
+      /letters|conversation|memoir|papers/i,
+      /思想|方法|导师|著作|理论|学术|回忆|访谈|演讲|文集|论文/u
     ],
-    negative: [/kids|youtube/i]
+    negative: [/kids|youtube|amazon|thriftbooks|goodreads|author page|book cover|bibtex|bibliography|netlib/i]
   },
   sensory_bias: {
     positive: [/habits|personality|preferences|details|memory/i, /性格|习惯|偏好|厌恶|细节|记忆/u],
@@ -56,7 +56,7 @@ const ASSET_MARKERS = {
   biography:
     /born|childhood|family|mother|father|early|moved|war|mentor|formation|raised|生平|成长|早年|家庭|父亲|母亲|求学|转折/u,
   library:
-    /mentor|book|books|influence|theory|model|framework|symmetry|read|reading|思想|导师|著作|理论|模型|方法|影响|学术/u,
+    /mentor|letters|writings|essay|lecture|interview|papers|influence|theory|model|framework|symmetry|read|reading|research style|scientific taste|思想|导师|书信|著作|访谈|演讲|论文|理论|模型|方法|影响|学术|品味/u,
   sensory_bias:
     /habit|liked|loved|hated|noticed|comfort|calm|disgust|texture|personality|习惯|偏好|厌恶|细节|性格|注意/u,
   logic_patterns:
@@ -66,6 +66,10 @@ const ASSET_MARKERS = {
 };
 
 const SOURCE_TITLE_HINTS = {
+  library: [
+    { pattern: /letters|writings|selected papers|interview|lecture|essay|memoir/i, score: 5 },
+    { pattern: /\u4e66\u4fe1|\u8457\u4f5c|\u8bbf\u8c08|\u6f14\u8bb2|\u6587\u96c6|\u56de\u5fc6/u, score: 5 }
+  ],
   logic_patterns: [
     { pattern: /interview|speech|lecture|conversation|style|approach/i, score: 5 },
     { pattern: /访谈|演讲|对话|风格|方法/u, score: 5 }

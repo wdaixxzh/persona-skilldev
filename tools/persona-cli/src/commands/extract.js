@@ -101,18 +101,30 @@ export async function runExtract({ args, flags, cwd }) {
           const queryRuns = await Promise.allSettled(
             queries.map((query) => provider.search(query, searchOptions))
           );
+          const queryFailures = queryRuns.flatMap((queryRun, index) =>
+            queryRun.status === "rejected"
+              ? [`${asset.key}:${queries[index] ?? "query"} -> ${queryRun.reason?.message ?? String(queryRun.reason)}`]
+              : []
+          );
           const rawResults = queryRuns.flatMap((queryRun) =>
             queryRun.status === "fulfilled" ? queryRun.value : []
           );
 
+          const filteredResults = filterResultsForPersona({
+            personaName,
+            aliases,
+            assetKey: asset.key,
+            results: rawResults
+          });
+
           return {
             assetKey: asset.key,
-            results: filterResultsForPersona({
-              personaName,
-              aliases,
-              assetKey: asset.key,
-              results: rawResults
-            })
+            queryFailures,
+            filterWarning:
+              rawResults.length > 0 && filteredResults.length === 0
+                ? `${asset.key}: research results were retrieved but all were filtered out as low-confidence or off-target.`
+                : null,
+            results: filteredResults
           };
         })
       );
@@ -123,7 +135,11 @@ export async function runExtract({ args, flags, cwd }) {
           continue;
         }
 
-        const { assetKey, results } = assetRun.value;
+        const { assetKey, results, queryFailures = [], filterWarning = null } = assetRun.value;
+        warnings.push(...queryFailures);
+        if (filterWarning) {
+          warnings.push(filterWarning);
+        }
         researchByAsset[assetKey] = results;
         for (const result of results) {
           const canonicalUrl = result.canonicalUrl ?? canonicalizeUrl(result.url);

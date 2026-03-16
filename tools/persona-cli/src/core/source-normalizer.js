@@ -35,6 +35,10 @@ const LOW_TRUST_PATTERNS = [
   /wordpress/i,
   /medium\.com/i,
   /youtube\.com/i,
+  /netlib\.org\/bibnet/i,
+  /thriftbooks\.com/i,
+  /goodreads\.com/i,
+  /bookshop\.org/i,
   /amazon\./i,
   /instagram\.com/i,
   /facebook\.com/i,
@@ -83,6 +87,10 @@ function normalizeResearchResult({ result, assetKey, markers }) {
   const personaMentioned = referencesPersona(searchText, markers);
 
   if (!title && !summary && !rawContent) {
+    return null;
+  }
+
+  if (title === "Untitled" && !summary && !rawContent) {
     return null;
   }
 

@@ -154,7 +154,7 @@ export function buildAssetQuery(personaName, assetKey) {
       case "biography":
         return `${quotedName} \u751f\u5e73 \u6210\u957f \u65e9\u5e74 \u8f6c\u6298 \u7ecf\u5386 \u4f20\u8bb0 \u56de\u5fc6`;
       case "library":
-        return `${quotedName} \u601d\u60f3 \u5f71\u54cd \u9605\u8bfb \u5bfc\u5e08 \u5b66\u672f\u89c2\u70b9 \u65b9\u6cd5 \u7406\u8bba \u8457\u4f5c`;
+        return `${quotedName} \u601d\u60f3 \u5f71\u54cd \u5bfc\u5e08 \u4e66\u4fe1 \u8bbf\u8c08 \u6f14\u8bb2 \u6587\u96c6 \u7814\u7a76\u65b9\u6cd5 \u7406\u8bba \u5b66\u672f\u54c1\u5473`;
       case "sensory_bias":
         return `${quotedName} \u6027\u683c \u504f\u597d \u538c\u6076 \u4e60\u60ef \u56de\u5fc6 \u7ec6\u8282 \u65e5\u5e38`;
       case "logic_patterns":
@@ -170,7 +170,7 @@ export function buildAssetQuery(personaName, assetKey) {
     case "biography":
       return `${quotedName} formative experiences turning points upbringing letters biography`;
     case "library":
-      return `${quotedName} books influences philosophy mentors letters intellectual influences`;
+      return `${quotedName} mentors letters interviews lectures essays selected papers intellectual influences mental models research style`;
     case "sensory_bias":
       return `${quotedName} personality habits preferences aversions imagination quotes details`;
     case "logic_patterns":
@@ -183,7 +183,36 @@ export function buildAssetQuery(personaName, assetKey) {
 }
 
 export function buildAssetQueries(personaName, aliases = [], assetKey) {
-  return [
-    ...new Set([buildAssetQuery(personaName, assetKey), ...aliases.map((alias) => buildAssetQuery(alias, assetKey))])
-  ];
+  const queries = new Set([buildAssetQuery(personaName, assetKey)]);
+  const isCjkName = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(
+    personaName
+  );
+
+  if (isCjkName) {
+    switch (assetKey) {
+      case "biography":
+        queries.add(`${personaName} 人物 回忆 访谈 传记 生平`);
+        break;
+      case "library":
+        queries.add(`${personaName} 学术思想 研究方法 访谈 演讲 论文`);
+        break;
+      case "logic_patterns":
+        queries.add(`${personaName} 访谈 演讲 问答 表达 风格`);
+        break;
+      case "values_and_tradeoffs":
+        queries.add(`${personaName} 访谈 演讲 研究品味 判断 原则`);
+        break;
+      case "sensory_bias":
+        queries.add(`${personaName} 回忆 细节 性格 偏好`);
+        break;
+      default:
+        break;
+    }
+  }
+
+  for (const alias of aliases) {
+    queries.add(buildAssetQuery(alias, assetKey));
+  }
+
+  return [...queries];
 }
